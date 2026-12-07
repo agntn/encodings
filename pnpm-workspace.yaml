@@ -57,7 +57,7 @@ catalogs:
     "@agntn/tools": 0.3.0
     "@modelcontextprotocol/sdk": 1.32.2
     "@modelcontextprotocol/server": 2.4.0
-    "@nuxtjs/mcp-toolkit": 0.24.4
+    "@nuxtjs/mcp-toolkit": 0.24.5
     agents: 0.30.1
     better-sqlite3: 12.11.1
     docus: 5.15.1
@@ -77,7 +77,7 @@ catalogs:
     "@oh-my-pi/pi-coding-agent": 18.12.6
     "@types/node": 26.6.11
     "@vueuse/core": 15.0.0
-    ai: 7.0.184
+    ai: 7.0.189
     obuild: 0.4.45
     shiki: 4.5.0
     typescript: 7.0.2
