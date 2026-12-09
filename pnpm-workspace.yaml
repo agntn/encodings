@@ -53,8 +53,8 @@ catalog:
 # One version per name for the library and docs/, which bundles the library from ../src.
 catalogs:
   deps:
-    "@agntn/hashes": 0.7.3
-    "@agntn/tools": 0.3.0
+    "@agntn/hashes": 0.8.0
+    "@agntn/tools": 0.4.2
     "@modelcontextprotocol/sdk": 1.32.2
     "@modelcontextprotocol/server": 2.4.0
     "@nuxtjs/mcp-toolkit": 0.24.4
@@ -65,7 +65,7 @@ catalogs:
     ufo: 1.6.4
     zod: 4.6.7
   dev:
-    "@agntn/ox": 0.1.0
+    "@agntn/ox": 0.2.0
     "@earendil-works/pi-coding-agent": 1.4.0
     "@iconify-json/lucide": 1.2.147
     "@iconify-json/simple-icons": 1.2.100
