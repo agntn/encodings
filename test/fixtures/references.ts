@@ -36,6 +36,7 @@
  *   standard's examples and `random.Random(113)` games, `piece_at(...).symbol()` per square in
  *   each layout, `str(board)` as the diagram, and `pieces_mask` for each of `PNBRQKpnbrqk` as
  *   `f"{mask:016x}"`, joined, as the bitboards.
+ * - `protoc`: libprotoc 37.1 `protoc --decode_raw`, fixed values in wire order.
  */
 
 /** Rows keyed by encoding name; `hex` is the input. */
@@ -919,6 +920,17 @@ export const monero: readonly VectorRow[] = [
   { hex: "06156013762879f7ffffffffff", "base58-blocks": "22222222222VtB5VXc" },
   { hex: "48656c6c6f2c204d6f6e65726f21", "base58-blocks": "D7LMXYjYZ7S1xVPgU67i" },
 ];
+
+export const protoc = {
+  hex: "08071203089601190123456789abcdef25efcdab8908ffffffffffffffffff01",
+  fields: [
+    { field: 1, wire: 0, value: 7n },
+    { field: 2, wire: 2, value: [{ field: 1, wire: 0, value: 150n }] },
+    { field: 3, wire: 1, value: Uint8Array.of(1, 35, 69, 103, 137, 171, 205, 239) },
+    { field: 4, wire: 5, value: Uint8Array.of(239, 205, 171, 137) },
+    { field: 1, wire: 0, value: 18446744073709551615n },
+  ],
+} as const;
 
 export const gnupg = {
   hex: "0b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c6186abd0f51a3f6489aed3f81d42678cb1d6fb20456a8fb4d9fe23486d92b7dc01264b7095badf04294e7398bde2072c51769bc0e50a2f54799ec3e80d32577ca1c6eb10355a",

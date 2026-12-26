@@ -21,6 +21,7 @@ import {
   binary,
   charsets,
   CODE_PAGES,
+  type ProtobufField,
   type RlpInput,
   type RlpItem,
   decimal,
@@ -31,6 +32,7 @@ import {
   ita2,
   octal,
   prefix,
+  protobuf,
   quotedPrintable,
   rlp,
   segwit,
@@ -57,6 +59,7 @@ import {
   javascript,
   monero,
   prefixCodes,
+  protoc,
   python,
   whatwg,
 } from "./fixtures/references.ts";
@@ -1616,6 +1619,170 @@ describe("charsets", () => {
     expect(() => charsets.toText(all, {} as never)).toThrow(
       "Option codepage is missing: use one of ibm037",
     );
+  });
+});
+
+describe("protobuf", () => {
+  it("reads the embedded message from the protobuf encoding guide", () => {
+    const bytes = hex.decode("1a03089601");
+    const fields = [{ field: 3, wire: 2, value: [{ field: 1, wire: 0, value: 150n }] }] as const;
+    expect(protobuf.decode(bytes)).toEqual(fields);
+    expect(protobuf.encode(fields)).toEqual(bytes);
+  });
+
+  it("keeps repeated fields in the order protoc read them", () => {
+    const bytes = hex.decode(protoc.hex);
+    expect(protobuf.decode(bytes)).toEqual(protoc.fields);
+    expect(protobuf.encode(protoc.fields)).toEqual(bytes);
+  });
+
+  it("can leave Hi alone instead of reading field 9", () => {
+    const bytes = hex.decode("12024869");
+    expect(protobuf.decode(bytes)).toEqual([
+      { field: 2, wire: 2, value: [{ field: 9, wire: 0, value: 105n }] },
+    ]);
+    const raw = [{ field: 2, wire: 2, value: text("Hi") }] as const;
+    expect(protobuf.decode(bytes, { nested: false })).toEqual(raw);
+    expect(protobuf.encode(raw)).toEqual(bytes);
+  });
+
+  it("guesses separately for each occurrence of the same field", () => {
+    const hi = { field: 2, wire: 2, value: [{ field: 9, wire: 0, value: 105n }] };
+    const abc = { field: 2, wire: 2, value: text("ABC") };
+    expect(protobuf.decode(hex.decode("120248691203414243"))).toEqual([hi, abc]);
+    expect(protobuf.decode(hex.decode("120341424312024869"))).toEqual([abc, hi]);
+  });
+
+  it("never finishes an inner varint with the next field's tag", () => {
+    const bytes = hex.decode("1204080108800801");
+    expect(protobuf.decode(bytes)).toEqual([
+      { field: 2, wire: 2, value: Uint8Array.of(8, 1, 8, 128) },
+      { field: 1, wire: 0, value: 1n },
+    ]);
+  });
+
+  it("distinguishes empty bytes from an empty top-level message", () => {
+    expect(protobuf.decode(new Uint8Array())).toEqual([]);
+    expect(protobuf.encode([])).toEqual(new Uint8Array());
+    expect(protobuf.decode(hex.decode("1200"))).toEqual([
+      { field: 2, wire: 2, value: new Uint8Array() },
+    ]);
+  });
+
+  it("round trips padded tags, lengths and values byte for byte", () => {
+    const bytes = hex.decode("928000840088008100");
+    const fields = protobuf.decode(bytes);
+    expect(fields).toEqual([
+      {
+        field: 2,
+        wire: 2,
+        tagBytes: 3,
+        lengthBytes: 2,
+        value: [{ field: 1, wire: 0, tagBytes: 2, value: 1n, valueBytes: 2 }],
+      },
+    ]);
+    expect(protobuf.encode(fields)).toEqual(bytes);
+  });
+
+  it("keeps all 29 field bits", () => {
+    const bytes = hex.decode("f8ffffff0f01");
+    const fields = protobuf.decode(bytes);
+    expect(fields).toEqual([{ field: 536870911, wire: 0, value: 1n }]);
+    expect(protobuf.encode(fields)).toEqual(bytes);
+  });
+
+  it.each([
+    ["080100", 2, "field number zero"],
+    ["08018b01", 2, "unsupported wire type 3"],
+    ["08010c", 2, "unsupported wire type 4"],
+    ["0e", 0, "unsupported wire type 6"],
+    ["0f", 0, "unsupported wire type 7"],
+    ["080180", 3, "truncated varint"],
+    ["0880", 2, "truncated varint"],
+    ["1280", 2, "truncated varint"],
+    ["080112030801", 3, "length runs past the end"],
+    ["0901020304050607", 0, "truncated fixed64"],
+    ["080115010203", 2, "truncated fixed32"],
+    ["8080808010", 4, "varint exceeds 32 bits"],
+    ["128080808008", 5, "varint exceeds 31 bits"],
+    ["0880808080808080808002", 10, "varint exceeds 64 bits"],
+    ["088080808080808080808000", 10, "varint exceeds 64 bits"],
+  ] as const)("locates the bad byte in %s", (encoded, index, reason) => {
+    expect(() => protobuf.decode(hex.decode(encoded))).toThrow(
+      expect.objectContaining({
+        name: "DecodeError",
+        encoding: "protobuf",
+        index,
+        message: `protobuf: ${reason} at index ${index}`,
+      }),
+    );
+  });
+
+  it.each([
+    [null, /array of fields/],
+    [[undefined], /field number/],
+    [[{ field: 0, wire: 0, value: 0n }], /field number/],
+    [[{ field: 536870912, wire: 0, value: 0n }], /field number/],
+    [[{ field: 1.5, wire: 0, value: 0n }], /field number/],
+    [[{ field: 1, wire: 3, value: [] }], /wire type/],
+    [[{ field: 1, wire: 0, value: 1 }], /bigint/],
+    [[{ field: 1, wire: 0, value: -1n }], /unsigned/],
+    [[{ field: 1, wire: 0, value: 1n << 64n }], /unsigned/],
+    [[{ field: 1, wire: 1, value: new Uint8Array(4) }], /fixed64 takes 8 bytes/],
+    [[{ field: 1, wire: 5, value: new Uint8Array(8) }], /fixed32 takes 4 bytes/],
+    [[{ field: 1, wire: 5, value: [1, 2, 3, 4] }], /fixed field takes bytes, got array/],
+    [[{ field: 1, wire: 2, value: "Hi" }], /length-delimited field takes bytes, got string/],
+    [[{ field: 1, wire: 0, value: 1n, tagBytes: 6 }], /five bytes/],
+    [[{ field: 1, wire: 2, value: [], lengthBytes: 6 }], /five bytes/],
+    [[{ field: 1, wire: 0, value: 128n, valueBytes: 1 }], /width/],
+    [[{ field: 1, wire: 0, value: 1n, valueBytes: 11 }], /width/],
+  ] as const)("refuses malformed encoder input %#", (fields, reason) => {
+    expect(() => protobuf.encode(fields as never)).toThrow(reason);
+  });
+
+  it("refuses non-byte input even for an empty message", () => {
+    expect(() => protobuf.decode("" as never)).toThrow(/protobuf: decode takes bytes/);
+    expect(() => protobuf.decode([] as never)).toThrow(/protobuf: decode takes bytes/);
+    expect(() => protobuf.decode(new Uint8Array(), null as never)).toThrow(InvalidOptionError);
+  });
+
+  it("rejects a misspelled boolean instead of guessing nesting", () => {
+    expect(() => protobuf.decode(text("Hi"), { nested: "false" as never })).toThrow(
+      InvalidOptionError,
+    );
+  });
+
+  it("shares a child without mistaking it for a cycle", () => {
+    const child = { field: 2, wire: 2, value: [{ field: 1, wire: 0, value: 0n }] } as const;
+    expect(hex.encode(protobuf.encode([child, child]))).toBe("1202080012020800");
+    const loop: ProtobufField[] = [];
+    loop.push({ field: 1, wire: 2, value: loop });
+    expect(() => protobuf.encode(loop)).toThrow(/contains itself/);
+  });
+
+  it.each([30, 1100])("rejects a shared tree %i levels deep before allocating it", (levels) => {
+    let fields: ProtobufField[] = [];
+    for (let depth = 0; depth < levels; depth++) {
+      const child = { field: 1, wire: 2, value: fields } as const;
+      fields = [child, child];
+    }
+    expect(() => protobuf.encode(fields)).toThrow(/2 GiB/);
+  });
+
+  it("reaches the innermost field without using the call stack", () => {
+    let fields: ProtobufField[] = [{ field: 1, wire: 0, value: 150n }];
+    for (let depth = 0; depth < 12000; depth++) fields = [{ field: 2, wire: 2, value: fields }];
+    const bytes = protobuf.encode(fields);
+    const decoded = protobuf.decode(bytes);
+    let leaf = decoded[0];
+    let count = 0;
+    while (leaf?.wire === 2 && !(leaf.value instanceof Uint8Array)) {
+      count++;
+      leaf = leaf.value[0];
+    }
+    expect(count).toBe(12000);
+    expect(leaf).toEqual({ field: 1, wire: 0, value: 150n });
+    expect(protobuf.encode(decoded)).toEqual(bytes);
   });
 });
 
