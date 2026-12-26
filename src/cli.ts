@@ -43,15 +43,14 @@ function servesSource(): boolean {
 }
 
 /**
- * Serves the live `src/mcp.ts` over stdio to 2025 and 2026 clients alike, from a URL built at
- * runtime so the bundler leaves `src` out.
+ * A static stdio import loads the server even for `--help`.
  *
  * @returns {Promise<void>} Once the server listens.
  */
 async function serveSourceMcp(): Promise<void> {
   const module: unknown = await import(sourceMcp.href);
   if (!isMcpModule(module)) throw new TypeError(`${sourceMcpPath} has no createMcpServer`);
-  const { serveStdio } = await import("@modelcontextprotocol/server/stdio");
+  const { serveStdio } = await import("@agntn/tools/stdio");
   serveStdio(() => module.createMcpServer());
 }
 
