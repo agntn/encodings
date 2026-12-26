@@ -1,9 +1,6 @@
-import type {
-  ExtensionAPI,
-  ExtensionContext,
-  Theme,
-  ToolDefinition,
-} from "@oh-my-pi/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext, ToolDefinition } from "@oh-my-pi/pi-coding-agent";
+
+type RenderTheme = Parameters<NonNullable<ToolDefinition["renderCall"]>>[2];
 
 /** The adapter only wraps the JSON Schema in `Type.Unsafe`; this hands it back as it came. */
 const typebox = { Type: { Unsafe: (schema: unknown) => schema } };
@@ -89,7 +86,7 @@ export const ompToolContext = strictDouble<ExtensionContext>("ExtensionContext",
 });
 
 /** OMP 19.2 moved glyphs under `symbols`. Keep status names visible in the rows. */
-const symbols = {
+const symbols = strictDouble<RenderTheme["symbols"]>("Theme.symbols", {
   symbol(key: string) {
     if (key === "format.bracketLeft") return "[";
     if (key === "format.bracketRight") return "]";
@@ -97,9 +94,9 @@ const symbols = {
     return key;
   },
   spinnerFrames: ["frame-0", "frame-1"],
-};
+});
 
-export const ompTestTheme = strictDouble<Theme & { symbols: typeof symbols }>("Theme", {
+export const ompTestTheme = strictDouble<RenderTheme>("Theme", {
   fg: (color, text) => `${color}(${text})`,
   symbols,
 });
