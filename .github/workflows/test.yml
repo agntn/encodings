@@ -35,3 +35,6 @@ jobs:
 
       - name: Test
         run: pnpm test
+
+      - name: Start the docs without a host override
+        run: pnpm --dir docs test:dev
