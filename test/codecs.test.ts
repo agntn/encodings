@@ -1091,6 +1091,22 @@ describe("bech32 and bech32m (BIP173, BIP350)", () => {
     expect(() => bech32.decodeWords(value)).toThrow(DecodeError);
   });
 
+  it.each([
+    ["bech32", bech32],
+    ["bech32m", bech32m],
+  ] as const)("rejects the Kelvin sign in a %s prefix before folding case", (_, codec) => {
+    const value = codec.encodeWords("k", [0]).toUpperCase();
+    expect(codec.decodeWords(value)).toEqual({ prefix: "k", words: [0] });
+    expect(() => codec.decodeWords(`\u212A${value.slice(1)}`)).toThrow(
+      "(U+212A) at index 0 is not allowed in the prefix",
+    );
+  });
+
+  it("rejects the Kelvin sign in a bech32m checksum", () => {
+    expect(bech32m.decodeWords("A1QY52HKN")).toEqual({ prefix: "a", words: [0] });
+    expect(() => bech32m.decodeWords("A1QY52H\u212AN")).toThrow("(U+212A) at index 7");
+  });
+
   it("tells a checksum of the other variant apart", () => {
     expect(() => bech32.decodeWords("a1lqfn3a")).toThrow("checksum is bech32m's");
     expect(() => bech32m.decodeWords("a12uel5l")).toThrow("checksum is bech32's");
@@ -1142,6 +1158,14 @@ describe("bech32 words", () => {
 });
 
 describe("segwit addresses", () => {
+  it("rejects the Kelvin sign in the witness program even when ASCII K passes the checksum", () => {
+    const address = "BC1QW508D6QEJXTDG4Y5R3ZARVARY0C5XW7KV8F3T4";
+    expect(segwit.decode(address)).toEqual(segwit.decode(address.toLowerCase()));
+    expect(() => segwit.decode(address.replace("K", "\u212A"))).toThrow(
+      "(U+212A) at index 35 is not in the alphabet",
+    );
+  });
+
   it.each([
     ["BC1QW508D6QEJXTDG4Y5R3ZARVARY0C5XW7KV8F3T4", 0, "751e76e8199196d454941c45d1b3a323f1433bd6"],
     [
