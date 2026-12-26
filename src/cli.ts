@@ -43,7 +43,7 @@ function servesSource(): boolean {
 }
 
 /**
- * A static stdio import loads the server even for `--help`.
+ * Serves live `src/mcp.ts` over stdio without loading MCP for `--help`.
  *
  * @returns {Promise<void>} Once the server listens.
  */
