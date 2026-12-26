@@ -21,8 +21,11 @@ async function registerTool(name: string): Promise<ToolDefinition> {
   return (await registerOmpExtension(encodingsExtension)).tool(name);
 }
 
-function renderedText(component: unknown): string {
-  return (component as { text: string }).text;
+function renderedText(
+  component: { readonly render: (width: number) => readonly string[] } | undefined,
+): string {
+  if (!component) throw new Error("The OMP renderer returned no rows");
+  return component.render(120).join("\n");
 }
 
 describe("omp encodings extension", () => {
@@ -71,7 +74,7 @@ describe("omp encodings extension", () => {
       ),
     );
 
-    expect(text).toBe("success:status.done accent(Decode): muted(base64 SGVsbG8=)");
+    expect(text).toBe("success(status.done) accent(Decode): muted(base64 SGVsbG8=)");
   });
 
   it("sanitizes model arguments and cuts long ones before sanitizing", async () => {
@@ -104,7 +107,7 @@ describe("omp encodings extension", () => {
       ),
     );
 
-    expect(text).toBe('muted:status.pending accent(Encode): muted(42 {"a":1})');
+    expect(text).toBe('muted(status.pending) accent(Encode): muted(42 {"a":1})');
   });
 
   it("summarizes results and sanitizes their data", async () => {
@@ -121,8 +124,10 @@ describe("omp encodings extension", () => {
         theme,
       ),
     );
-    expect(decoded).not.toMatch(CONTROL_BYTES);
-    expect(decoded).toContain("9 bytes");
+    const [status, ...answer] = decoded.split("\n");
+    expect(status).not.toMatch(CONTROL_BYTES);
+    expect(status).toContain("9 bytes");
+    expect(answer).toEqual(["toolOutput(ok)"]);
 
     const ranked = renderedText(
       identify.renderResult?.(
@@ -150,6 +155,6 @@ describe("omp encodings extension", () => {
       tool.renderResult?.(result, { expanded: false, isPartial: false }, theme),
     );
 
-    expect(text).toBe("error:status.error accent(Encodings) accent([read])");
+    expect(text).toBe("error(status.error) accent(Encodings) accent([read])\ntoolOutput(boom)");
   });
 });
