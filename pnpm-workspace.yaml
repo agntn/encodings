@@ -54,7 +54,7 @@ catalog:
 catalogs:
   deps:
     "@agntn/hashes": 0.7.3
-    "@agntn/tools": 0.3.0
+    "@agntn/tools": 0.4.2
     "@modelcontextprotocol/sdk": 1.32.2
     "@modelcontextprotocol/server": 2.4.0
     "@nuxtjs/mcp-toolkit": 0.24.4
@@ -74,7 +74,7 @@ catalogs:
     "@modelcontextprotocol/client": 2.4.0
     "@nuxt/content": 3.17.0
     "@nuxt/ui": 4.13.1
-    "@oh-my-pi/pi-coding-agent": 18.12.6
+    "@oh-my-pi/pi-coding-agent": 19.4.0
     "@types/node": 26.6.11
     "@vueuse/core": 15.0.0
     ai: 7.0.184

@@ -1,21 +1,9 @@
-import type {
-  ExtensionAPI,
-  ExtensionContext,
-  Theme,
-  ToolDefinition,
-} from "@oh-my-pi/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext, ToolDefinition } from "@oh-my-pi/pi-coding-agent";
+
+type RenderTheme = Parameters<NonNullable<ToolDefinition["renderCall"]>>[2];
 
 /** The adapter only wraps the JSON Schema in `Type.Unsafe`; this hands it back as it came. */
 const typebox = { Type: { Unsafe: (schema: unknown) => schema } };
-
-/** Stands in for the host `Text`: it keeps the line, so a renderer test reads what was drawn. */
-export class CapturedText {
-  readonly text: string;
-
-  constructor(text: string) {
-    this.text = text;
-  }
-}
 
 /**
  * Builds a test double of a host object from typed stubs. Reading a member the
@@ -53,7 +41,7 @@ export interface OmpTestHost {
  * Runs an OMP extension factory against a strict host double. The package
  * root cannot load under Node (it ships TypeScript inside `node_modules`), so
  * this stands in for OMP's loader with only the members the template uses:
- * the injected `typebox` facade and `Text`, `setLabel` and `registerTool`.
+ * the injected `typebox` facade, `setLabel` and `registerTool`.
  *
  * @param extension - The extension's default export.
  * @returns {Promise<OmpTestHost>} The registered tools and labels.
@@ -67,9 +55,6 @@ export async function registerOmpExtension(
   await extension(
     strictDouble<ExtensionAPI>("ExtensionAPI", {
       typebox: typebox as unknown as ExtensionAPI["typebox"],
-      pi: strictDouble<ExtensionAPI["pi"]>("ExtensionAPI.pi", {
-        Text: CapturedText as unknown as ExtensionAPI["pi"]["Text"],
-      }),
       setLabel(label) {
         labels.push(label);
       },
@@ -100,16 +85,18 @@ export const ompToolContext = strictDouble<ExtensionContext>("ExtensionContext",
   ui: undefined,
 });
 
-/**
- * A theme that writes its styling calls into the output, so a renderer test
- * can assert which color and symbol went where: `fg("accent", "x")` renders as
- * `accent(x)` and `styledSymbol("status.done", "success")` as
- * `success:status.done`.
- */
-export const ompTestTheme = strictDouble<Theme>("Theme", {
-  fg: (color, text) => `${color}(${text})`,
-  styledSymbol: (symbol, color) => `${color}:${symbol}`,
+/** OMP 19.2 moved glyphs under `symbols`. Keep status names visible in the rows. */
+const symbols = strictDouble<RenderTheme["symbols"]>("Theme.symbols", {
+  symbol(key: string) {
+    if (key === "format.bracketLeft") return "[";
+    if (key === "format.bracketRight") return "]";
+    if (key === "sep.dot") return " | ";
+    return key;
+  },
   spinnerFrames: ["frame-0", "frame-1"],
-  format: strictDouble<Theme["format"]>("Theme.format", { bracketLeft: "[", bracketRight: "]" }),
-  sep: strictDouble<Theme["sep"]>("Theme.sep", { dot: " | " }),
+});
+
+export const ompTestTheme = strictDouble<RenderTheme>("Theme", {
+  fg: (color, text) => `${color}(${text})`,
+  symbols,
 });

@@ -102,5 +102,5 @@ const renderers: Readonly<Record<string, OmpRenderers>> = {
 export default async function encodingsExtension(pi: ExtensionAPI): Promise<void> {
   pi.setLabel("Encodings");
   const { encodingTools } = await loadTools();
-  registerOmpTools(pi, encodingTools, { Text: pi.pi.Text, renderers });
+  registerOmpTools(pi, encodingTools, { renderers });
 }

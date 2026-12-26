@@ -21,8 +21,12 @@ async function registerTool(name: string): Promise<ToolDefinition> {
   return (await registerOmpExtension(encodingsExtension)).tool(name);
 }
 
-function renderedText(component: unknown): string {
-  return (component as { text: string }).text;
+function renderedText(view: unknown): string {
+  const render: unknown = typeof view === "object" && view !== null && Reflect.get(view, "render");
+  if (typeof render !== "function") throw new Error("The OMP renderer returned no rows");
+  const rows: unknown = Reflect.apply(render, view, [120]);
+  if (!Array.isArray(rows)) throw new TypeError("Expected OMP rows at 120 columns");
+  return rows.join("\n");
 }
 
 describe("omp encodings extension", () => {
@@ -71,7 +75,7 @@ describe("omp encodings extension", () => {
       ),
     );
 
-    expect(text).toBe("success:status.done accent(Decode): muted(base64 SGVsbG8=)");
+    expect(text).toBe("success(status.done) accent(Decode): muted(base64 SGVsbG8=)");
   });
 
   it("sanitizes model arguments and cuts long ones before sanitizing", async () => {
@@ -104,7 +108,7 @@ describe("omp encodings extension", () => {
       ),
     );
 
-    expect(text).toBe('muted:status.pending accent(Encode): muted(42 {"a":1})');
+    expect(text).toBe('muted(status.pending) accent(Encode): muted(42 {"a":1})');
   });
 
   it("summarizes results and sanitizes their data", async () => {
@@ -121,8 +125,10 @@ describe("omp encodings extension", () => {
         theme,
       ),
     );
-    expect(decoded).not.toMatch(CONTROL_BYTES);
-    expect(decoded).toContain("9 bytes");
+    const [status, ...answer] = decoded.split("\n");
+    expect(status).not.toMatch(CONTROL_BYTES);
+    expect(status).toContain("9 bytes");
+    expect(answer).toEqual(["toolOutput(ok)"]);
 
     const ranked = renderedText(
       identify.renderResult?.(
@@ -150,6 +156,6 @@ describe("omp encodings extension", () => {
       tool.renderResult?.(result, { expanded: false, isPartial: false }, theme),
     );
 
-    expect(text).toBe("error:status.error accent(Encodings) accent([read])");
+    expect(text).toBe("error(status.error) accent(Encodings) accent([read])\ntoolOutput(boom)");
   });
 });
