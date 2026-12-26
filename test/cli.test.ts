@@ -541,6 +541,35 @@ describe.skipIf(!existsSync(join(root, "dist/cli.mjs")))("encodings mcp from the
     }
   });
 
+  it.each(builds)("keeps 2026 after a bare roots notification, from the $from", (build) => {
+    const meta = {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": { name: "encodings-test", version: "1.0.0" },
+      "io.modelcontextprotocol/clientCapabilities": { elicitation: { form: {} } },
+    };
+    const messages = [
+      { jsonrpc: "2.0", id: 1, method: "server/discover", params: { _meta: meta } },
+      { jsonrpc: "2.0", method: "notifications/roots/list_changed", params: {} },
+      { jsonrpc: "2.0", id: 2, method: "tools/list", params: { _meta: meta } },
+    ];
+    const { stdout, status } = spawnSync(process.execPath, [join(root, "dist/cli.mjs"), "mcp"], {
+      encoding: "utf8",
+      env: { ...env, ...build.env },
+      input: messages.map((message) => `${JSON.stringify(message)}\n`).join(""),
+      timeout: 20_000,
+    });
+    expect(status).toBe(0);
+    const replies = stdout
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { id?: unknown });
+    for (const id of [1, 2]) {
+      expect(replies.find((reply) => reply.id === id)).toMatchObject({
+        result: { resultType: "complete" },
+      });
+    }
+  });
+
   it.each(builds)("still opens a 2025 client with initialize, from the $from", async (build) => {
     const client = await connect(build.env, "legacy");
     try {
