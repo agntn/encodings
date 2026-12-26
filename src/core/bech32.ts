@@ -178,23 +178,20 @@ function splitPrefix(
   if (text.length > limit) {
     throw new DecodeError(name, `${text.length} characters, over the limit of ${limit}`);
   }
+  const separator = text.lastIndexOf("1");
+  if (separator < 1) throw new DecodeError(name, 'no human-readable part before a "1"');
+  if (text.length - separator - 1 < 6) {
+    throw new DecodeError(name, 'fewer than six characters after the last "1"');
+  }
+  const bad = text.search(/[^!-~]/u);
+  if (bad !== -1) {
+    const character = String.fromCodePoint(text.codePointAt(bad)!);
+    const reason = bad < separator ? "not allowed in the prefix" : "not in the alphabet";
+    throw new DecodeError(name, `${named(character)} at index ${bad} is ${reason}`, bad);
+  }
   const lower = text.toLowerCase();
   if (text !== lower && text !== text.toUpperCase()) {
     throw new DecodeError(name, "mixes lowercase and uppercase");
-  }
-  const separator = lower.lastIndexOf("1");
-  if (separator < 1) throw new DecodeError(name, 'no human-readable part before a "1"');
-  if (lower.length - separator - 1 < 6) {
-    throw new DecodeError(name, 'fewer than six characters after the last "1"');
-  }
-  const bad = lower.slice(0, separator).search(/[^!-~]/u);
-  if (bad !== -1) {
-    const character = String.fromCodePoint(text.codePointAt(bad)!);
-    throw new DecodeError(
-      name,
-      `${named(character)} at index ${bad} is not allowed in the prefix`,
-      bad,
-    );
   }
   return { prefix: lower.slice(0, separator), separator };
 }
