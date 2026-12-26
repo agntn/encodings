@@ -1,10 +1,14 @@
-import type { ToolkitTool } from "../docs/node_modules/@agntn/tools/dist/toolkit.mjs";
+import type {
+  ToolkitServerCard,
+  ToolkitTool,
+} from "../docs/node_modules/@agntn/tools/dist/toolkit.mjs";
 import { Client as SiteClient } from "../docs/node_modules/@modelcontextprotocol/sdk/dist/esm/client/index.js";
 import { InMemoryTransport as SiteTransport } from "../docs/node_modules/@modelcontextprotocol/sdk/dist/esm/inMemory.js";
 import { McpServer } from "../docs/node_modules/@modelcontextprotocol/sdk/dist/esm/server/mcp.js";
 import type { CallToolResult } from "../docs/node_modules/@modelcontextprotocol/sdk/dist/esm/types.js";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { callTool, toolListings } from "../src/mcp.ts";
+import { serverInfo } from "../src/server-info.ts";
 
 /* What the handler asked the Docus page tools for, one entry per request. */
 const pageToolRequests = vi.hoisted((): unknown[] => []);
@@ -27,6 +31,7 @@ const siteEvent = { path: "/mcp" };
 const openConnections: Array<{ close(): Promise<void> }> = [];
 
 afterEach(async () => {
+  vi.unstubAllGlobals();
   await Promise.all(openConnections.splice(0).map((connection) => connection.close()));
   pageToolRequests.length = 0;
 });
@@ -55,6 +60,35 @@ async function siteClient(): Promise<SiteClient> {
 }
 
 describe("docs MCP tools", () => {
+  it("advertises the same tools on the discovery card and at /mcp", async () => {
+    const homepage = "https://encodings.agntn.dev";
+    const card = {
+      serverInfo: { name: "@agntn/encodings", homepage },
+      tools: [{ name: "list-pages" }, { name: "get-page" }],
+    };
+    vi.stubGlobal("defineNitroPlugin", (plugin: (app: unknown) => void) => plugin);
+    // A static import would run before Nitro's global exists.
+    const file = "../docs/server/plugins/server-card.ts";
+    const { default: plugin } = (await import(file)) as { default: (app: unknown) => void };
+    plugin({
+      hooks: {
+        hook(name: string, apply: (event: unknown, card: Readonly<ToolkitServerCard>) => void) {
+          if (name === "agent-discovery:mcp-server-card") apply(siteEvent, card);
+        },
+      },
+    });
+
+    expect(card.tools.map((tool) => tool.name)).toEqual(
+      (await siteTools()).map((tool) => tool.name),
+    );
+    expect(card.serverInfo).toMatchObject({
+      name: serverInfo.name,
+      description: serverInfo.description,
+      icons: serverInfo.icons,
+      homepage,
+    });
+  });
+
   it("serves every tool `encodings mcp` lists after the Docus page tools", async () => {
     expect((await siteTools()).map((tool) => tool.name)).toEqual([
       "list-pages",
