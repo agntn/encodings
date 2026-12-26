@@ -105,6 +105,7 @@ export default defineNuxtConfig({
         "lucide:blocks",
         "lucide:book-open",
         "lucide:bot",
+        "lucide:boxes",
         "lucide:calculator",
         "lucide:chart-column",
         "lucide:check",

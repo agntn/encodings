@@ -95,6 +95,7 @@ describe("family subpaths", () => {
     chess: ["CHESS_LAYOUTS", "FEN_TURNS", "fen", "square"],
     charsets: ["CODE_PAGES", "charsets"],
     rlp: ["rlp"],
+    protobuf: ["protobuf"],
     armor: ["armor"],
   };
 

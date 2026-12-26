@@ -23,12 +23,8 @@ export const familyEntries = [
   "chess",
 ] as const;
 
-/**
- * Subpaths with no registry entry: code pages read bytes as text in another character set, RLP
- * turns bytes into nested lists, and armor hands back a label and headers along with the bytes,
- * none of which an `Encoding` returns.
- */
-export const standaloneEntries = ["charsets", "rlp", "armor"] as const;
+/** None of these codecs fits `Encoding`'s text and bytes contract. */
+export const standaloneEntries = ["charsets", "rlp", "protobuf", "armor"] as const;
 
 export default defineBuildConfig({
   entries: [

@@ -49,7 +49,7 @@ Node.js 26 or newer.
 npx @agntn/encodings identify 1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa -n 3
 ```
 
-```
+```text
 1. base58 (check) 0.574; checksum matches
    21 bytes, hex 0062e907b15cbf27d5425399ebf6f0fb50ebb88f18
 2. base32 (alphabet=crockford) 0.043
@@ -64,7 +64,7 @@ The genesis address. Version byte `00`, then Satoshi's HASH160. The bare `encodi
 encodings decode bech32 bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4 -o hex
 ```
 
-```
+```text
 prefix: bc
 witnessVersion: 0
 751e76e8199196d454941c45d1b3a323f1433bd6
@@ -76,7 +76,7 @@ The prefix and the version go to stderr. Pipe stdout anywhere, it's pure program
 encodings decode base58 1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNb --check
 ```
 
-```
+```text
 base58: checksum does not match
 ```
 
@@ -140,6 +140,8 @@ Got a puzzle in card suits or runes? `base256` takes your own table as `symbols`
 EBCDIC isn't an encoding, it's a different alphabet for the same bytes. So `charsets` sits outside the registry, on `@agntn/encodings/charsets`. `charsets.toText(bytes, { codepage: "ibm037" })` and back with `fromText`. [Code pages](https://encodings.agntn.dev/guide/code-pages).
 
 RLP isn't text at all. It's Ethereum's wire format, bytes and lists with their length up front. `rlp.encode([bytes, 1000n, []])` builds one. `rlp.decode(bytes)` takes it apart. Anything geth refuses, it refuses. It lives on `@agntn/encodings/rlp`, outside the registry too. [RLP](https://encodings.agntn.dev/guide/rlp).
+
+No `.proto` file? `protobuf.decode(bytes)` still gives you the fields, numbers instead of names. Feed them to `protobuf.encode(fields)` to get the same bytes back. [Protobuf](https://encodings.agntn.dev/guide/protobuf).
 
 Got a PGP key from an email? `armor.decode(text)` finds the block and gives you its label, headers and bytes. `armor.encode(bytes, { label: "SIGNATURE" })` wraps them back up. It's on `@agntn/encodings/armor`, next to RLP. [OpenPGP armor](https://encodings.agntn.dev/guide/armor).
 

@@ -33,6 +33,7 @@ const markers: Record<(typeof entries)[number], string> = {
   chess: "the last square",
   charsets: "has no byte",
   rlp: "wraps a single byte",
+  protobuf: "length runs past the end",
   armor: "a cleartext signed message is not armor",
 };
 
