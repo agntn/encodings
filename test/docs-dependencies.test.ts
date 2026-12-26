@@ -1,4 +1,5 @@
 import { globSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -27,6 +28,12 @@ function importedPackages(): Set<string> {
 }
 
 describe("docs dependencies", () => {
+  it("loads the same Nuxt Content module for Docus and the site during prerendering", () => {
+    const site = createRequire(`${docsDir}package.json`);
+    const docus = createRequire(site.resolve("docus/package.json"));
+    expect(site.resolve("@nuxt/content")).toBe(docus.resolve("@nuxt/content"));
+  });
+
   it("declares every package the site imports, since the workspace hoists nothing", () => {
     const manifest = JSON.parse(readFileSync(`${docsDir}package.json`, "utf8")) as {
       readonly dependencies?: Readonly<Record<string, string>>;
