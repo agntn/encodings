@@ -9,6 +9,7 @@
  *   (multiples of four bytes only), over `random.seed(7)` bytes.
  * - `base58checkVariants`: @scure/base 2.4.0 `createBase58check` with @noble/hashes 2.4.0
  *   `blake256` (Decred), and `base58xrp` over the payload and its double SHA-256 (XRP Ledger).
+ * - `cashAddresses`: @bitauth/libauth 3.0.0 `encodeCashAddressFormat`, version byte first.
  * - `codePages`: glibc 2.44 `iconv` over every byte, for the EBCDIC code pages. CPython has no
  *   cp1141 and reads 0xBC in cp273 as U+203E where IBM and glibc have U+00AF.
  * - `monero`: monero-python 1.1.1 `monero.base58.encode`, Monero's block base58. It reads
@@ -1170,3 +1171,23 @@ export const chessPositions: readonly VectorRow[] = [
       "000080000048000000000000000000000000004000000080000000000180000000000000000000020000000000000010000000040024000040000000000000000000010000000000000000000000000000200000000000000008000000000000",
   },
 ];
+
+export const cashAddresses = [
+  [
+    "ecash",
+    "08000102030405060708090a0b0c0d0e0f10111213",
+    "ecash:pqqqzqsrqszsvpcgpy9qkrqdpc83qygjzvkm4ar5kg",
+  ],
+  [
+    "ectest",
+    "08000102030405060708090a0b0c0d0e0f10111213",
+    "ectest:pqqqzqsrqszsvpcgpy9qkrqdpc83qygjzvsstaye4e",
+  ],
+  [
+    "bchtest",
+    "0b000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "bchtest:pvqqzqsrqszsvpcgpy9qkrqdpc83qygjzv2p29shrqv35xcur50p75dfqqc8x",
+  ],
+  ["other", "fc0001", "other:lsqqz2nhtdmv8"],
+  ["p", "ff", "p:lu3sc5gnla"],
+] as const;

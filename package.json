@@ -15,6 +15,7 @@
     "base91",
     "bech32",
     "bech32m",
+    "cashaddr",
     "chess",
     "encoding",
     "html",
@@ -104,6 +105,10 @@
     "./bech32": {
       "types": "./dist/bech32.d.mts",
       "import": "./dist/bech32.mjs"
+    },
+    "./cashaddr": {
+      "types": "./dist/cashaddr.d.mts",
+      "import": "./dist/cashaddr.mjs"
     },
     "./uuencode": {
       "types": "./dist/uuencode.d.mts",

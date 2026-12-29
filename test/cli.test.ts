@@ -14,6 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { describe, expect, it } from "vite-plus/test";
+import { encodings } from "../src/index.ts";
 
 const switches = new Set([
   "CI",
@@ -108,6 +109,24 @@ describe("encodings CLI", { timeout: 20_000 }, () => {
     const taproot = run("encode", "bech32", "hi", "--prefix", "test", "--m").stdout.trim();
     expect(run("decode", "bech32", taproot, "--m").stdout).toBe("hi");
     expect(run("encode", "bech32", "hi", "--prefix", "test").stdout).toMatch(/^test1/u);
+  });
+
+  it("checks a missing CashAddr prefix and keeps the version byte on stdout", () => {
+    const short = "qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a";
+    const data = "0076a04053bda0a88bda5177b86a15c3b29f559873";
+    expect(
+      run("encode", "cashaddr", data, "--input-format", "hex", "--prefix", "bitcoincash").stdout,
+    ).toBe(`bitcoincash:${short}\n`);
+    expect(run("decode", "cashaddr", short, "--prefix", "bitcoincash", "-o", "hex")).toEqual({
+      code: 0,
+      stdout: `${data}\n`,
+      stderr: "prefix: bitcoincash\n",
+    });
+    expect(run("decode", "cashaddr", short, "--prefix", "ecash")).toMatchObject({
+      code: 1,
+      stdout: "",
+      stderr: "cashaddr: checksum does not match\n",
+    });
   });
 
   it("refuses an option the encoding does not take, or a value it cannot use", () => {
@@ -345,7 +364,11 @@ describe("encodings CLI", { timeout: 20_000 }, () => {
   });
 
   it("lists encodings and shows one", () => {
-    expect(run("list").stdout.trim().split("\n")).toHaveLength(20);
+    const names = run("list")
+      .stdout.trim()
+      .split("\n")
+      .map((line) => line.split(" ")[0]);
+    expect(names).toEqual(encodings());
     expect(run("list", "--family", "base64").stdout.trim().split("\n")).toHaveLength(1);
     expect(run("list", "bech32").stdout).toContain(
       "prefix (string, required): Human-readable part",

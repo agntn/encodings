@@ -72,7 +72,7 @@ const bitboards = flag("fen: the board as twelve 8-byte bitboards, PNBRQKpnbrqk"
 
 /** The flags `encode` turns into encoding options, which each encoding checks against its own. */
 export const encodeFlags = {
-  prefix: text("bech32: human-readable part, such as bc"),
+  prefix: text("bech32 or cashaddr: prefix without the separator, such as bc or bitcoincash"),
   limit: Type.Optional(Type.Integer({ description: "bech32: longest result (default 90)" })),
   m,
   upper: flag("hex: write A-F"),
@@ -114,6 +114,7 @@ export const encodeFlags = {
 
 /** The flags `decode` turns into decode options. */
 export const decodeFlags = {
+  prefix: text("cashaddr: network to check, required if the text omits it"),
   alphabet,
   check: flag("base58: Base58Check, verify and strip the checksum"),
   blocks: flag("base58: Monero's blocks of 11 characters"),

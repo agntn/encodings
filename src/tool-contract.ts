@@ -6,7 +6,7 @@ export const MAX_TEXT_LENGTH = 100_000;
 /** Longest encoding or family name a tool takes. */
 export const MAX_NAME_LENGTH = 40;
 
-/** Longest bech32 prefix, from BIP173. */
+/** Prefix option limit for tools, taken from BIP173. */
 export const MAX_PREFIX_LENGTH = 83;
 
 /**

@@ -16,9 +16,10 @@ import {
   type Base256Alphabet,
   type Base256Options,
 } from "./base256.ts";
-import { BECH32_LIMIT, bech32, bech32m, segwit, type SegwitAddress } from "./bech32.ts";
+import { BECH32_LIMIT, CHARSET, bech32, bech32m, segwit, type SegwitAddress } from "./bech32.ts";
 import { binary, type BinaryOptions, type BitOrder } from "./binary.ts";
 import { isBytes, requireText, toBytes, typeName, type BytesInput } from "./bytes.ts";
+import { cashaddr } from "./cashaddr.ts";
 import { CHESS_LAYOUTS, square, type ChessLayout, type SquareOptions } from "./chess.ts";
 import { decimal } from "./decimal.ts";
 import { FEN_TURNS, fen, type FenEncodeOptions, type FenOptions } from "./fen.ts";
@@ -74,14 +75,18 @@ function checkGiven(options: readonly EncodingOption[], name: string, value: unk
 }
 
 /**
- * Checks option values against their descriptors: no unknown name, each value of its type and
- * each required one present.
+ * A decoder can read required fields from the text.
  *
+ * @param direction - Operation to check.
  * @param options - Descriptors.
  * @param given - Values from the caller.
  * @returns {Values} The values with defaults filled in.
  */
-function checked(options: readonly EncodingOption[], given: EncodeOptions = {}): Values {
+function checked(
+  direction: "encode" | "decode",
+  options: readonly EncodingOption[],
+  given: EncodeOptions = {},
+): Values {
   const present = Object.entries(given).filter(
     (entry): entry is [string, string | number | boolean] => entry[1] !== undefined,
   );
@@ -89,7 +94,9 @@ function checked(options: readonly EncodingOption[], given: EncodeOptions = {}):
   const out: Record<string, string | number | boolean> = Object.fromEntries(present);
   for (const option of options) {
     if (option.name in out) continue;
-    if (option.required) throw new MissingOptionError(option.name, option.description);
+    if (option.required && direction === "encode") {
+      throw new MissingOptionError(option.name, option.description);
+    }
     if (option.default !== undefined) out[option.name] = option.default;
   }
   return out;
@@ -118,6 +125,7 @@ function define(
     ...about,
   };
   const writing = info.options.filter((option) => option.narrows !== true);
+  const reading = info.options.filter((option) => option.decode === true);
   return {
     name,
     info: () => structuredClone(info),
@@ -125,12 +133,11 @@ function define(
       if (typeof input !== "string" && !isBytes(input)) {
         throw new EncodingError(`${name}: encode takes text or bytes, got ${typeName(input)}`);
       }
-      return write(toBytes(input), checked(writing, options));
+      return write(toBytes(input), checked("encode", writing, options));
     },
     decode(text: string, options?: DecodeOptions) {
       requireText(`${name}: decode`, text);
-      const reading = info.options.filter((option) => option.decode === true);
-      const result = read(text, checked(reading, options));
+      const result = read(text, checked("decode", reading, options));
       return result instanceof Uint8Array ? { bytes: result, details: {} } : result;
     },
   };
@@ -788,7 +795,7 @@ export const builtins: readonly Encoding[] = [
         "Prefix, 1, 5-bit words and a BCH checksum; segwit, Taproot with m, Lightning, Nostr",
       family: "bech32",
       standard: "BIP173, BIP350 (Bech32m)",
-      alphabet: "qpzry9x8gf2tvdw0s3jn54khce6mua7l",
+      alphabet: CHARSET,
       checksum: true,
       options: [
         {
@@ -821,6 +828,34 @@ export const builtins: readonly Encoding[] = [
         Number(values["limit"]),
       ),
     (text, values) => readBech32(text, values["m"] === true),
+  ),
+  define(
+    "cashaddr",
+    {
+      label: "CashAddr",
+      description: "Bitcoin Cash and eCash text with a 40-bit checksum. Version byte first",
+      family: "cashaddr",
+      standard: "CashAddr 1.0",
+      alphabet: CHARSET,
+      checksum: true,
+      options: [
+        {
+          name: "prefix",
+          type: "string",
+          required: true,
+          decode: true,
+          description: "Network such as bitcoincash or ecash. On decode the text can supply it",
+        },
+      ],
+    },
+    (bytes, values) => cashaddr.encode(String(values["prefix"]), bytes),
+    (text, values) => {
+      const { bytes, prefix: network } = cashaddr.decode(
+        text,
+        values["prefix"] as string | undefined,
+      );
+      return { bytes, details: { prefix: network } };
+    },
   ),
   define(
     "uuencode",

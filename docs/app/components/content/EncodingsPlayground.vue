@@ -91,6 +91,7 @@ const CHIPS: ReadonlyArray<{ label: string; slug: string; options?: Record<strin
   { label: "base64", slug: "base64" },
   { label: "base58check", slug: "base58", options: { check: true } },
   { label: "bech32", slug: "bech32" },
+  { label: "cashaddr", slug: "cashaddr", options: { prefix: "test" } },
   { label: "hex", slug: "hex" },
   { label: "base32", slug: "base32" },
   { label: "ascii85", slug: "base85", options: { alphabet: "ascii85" } },
@@ -971,7 +972,7 @@ const identifyLimit = MAX_CANDIDATES;
           <p class="playground-note">
             <template v-if="operation === 'decode'"
               >A chip loads <code>{{ SAMPLE_INPUT }}</code> in that encoding. Change one character
-              of the base58check or bech32 one and watch the checksum say no.</template
+              in base58check, bech32 or cashaddr and watch the checksum say no.</template
             >
             <template v-else-if="operation === 'identify'"
               >Each sample is a different kind of evidence: padding, a checksum, a segwit program,
@@ -987,8 +988,8 @@ const identifyLimit = MAX_CANDIDATES;
               its first call.</template
             >
             <template v-else
-              >A chip loads the encoding with <code>{{ SAMPLE_INPUT }}</code>. Bech32 needs a
-              prefix, so its chip brings <code>hi</code>.</template
+              >A chip loads the encoding with <code>{{ SAMPLE_INPUT }}</code>. Bech32 brings
+              <code>hi</code> as its prefix, CashAddr brings <code>test</code>.</template
             >
           </p>
         </div>

@@ -15,6 +15,7 @@ export const familyEntries = [
   "base91",
   "base256",
   "bech32",
+  "cashaddr",
   "uuencode",
   "quoted-printable",
   "html",

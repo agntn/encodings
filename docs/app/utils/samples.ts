@@ -4,6 +4,7 @@ export const SAMPLE_INPUT = "hello world!";
 /** Options a page encodes the sample with, where the encoding needs any. */
 export const SAMPLE_OPTIONS: Readonly<Record<string, Record<string, string | number | boolean>>> = {
   bech32: { prefix: "hi" },
+  cashaddr: { prefix: "test" },
   prefix: { codebook: "A=0 B=10 R=110 C=1110 D=1111" },
   fen: { castling: "KQkq" },
 };

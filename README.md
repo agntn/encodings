@@ -20,7 +20,7 @@ Docs and a live playground: [encodings.agntn.dev](https://encodings.agntn.dev).
 
 - 🔤 **All the usual ones.** Binary, octal, decimal, one big integer in any base, hex, base32 in four alphabets, base45, base58 in three, base64 in two, base85 in three (Ascii85 and Z85 too), basE91, base256emoji, bech32 and bech32m, uuencode, Quoted-Printable. And HTML references, `&auml;` and `&#146;` read the way a browser reads them.
 - 🧾 **Written from the specs.** RFC 4648, RFC 9285, BIP173, BIP350. No codec library underneath.
-- ✅ **Checksums checked.** Base58Check and bech32 refuse a typo instead of decoding it.
+- ✅ **Checksums checked.** Base58Check, bech32 and CashAddr refuse a typo instead of decoding it.
 - 🪙 **Segwit aware.** A `bc1…` address comes back as its witness version and program.
 - 🔍 **`identify`.** Tries every encoding, ranks the ones that work, and tells you why. Three layers deep? `peel` takes them off one by one.
 - 🖥️ **Code pages too.** EBCDIC, DOS 437, Latin-1 and Windows-1252. Mojibake goes back to what it was.
@@ -126,6 +126,7 @@ That's most of it, really. Strings go in as UTF-8, bytes come out as `Uint8Array
 | `base91`                       |                                                              |
 | `base256`                      | `alphabet`: `emoji`; `multibase`, `symbols`, `sample`        |
 | `bech32`                       | `m` for Bech32m                                              |
+| `cashaddr`                     | `prefix` to write, or to read a string without one           |
 | `uuencode`, `quoted-printable` |                                                              |
 | `html`                         | `ascii` for plain ASCII out                                  |
 | `ita2`                         | `alphabet`: `ita2`, `ita1`, `us-tty`; `order`, `numbers`     |

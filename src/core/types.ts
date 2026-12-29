@@ -15,6 +15,7 @@ export const encodingFamilies = [
   "base91",
   "base256",
   "bech32",
+  "cashaddr",
   "uuencode",
   "quoted-printable",
   "html",
@@ -30,6 +31,7 @@ export type EncodingFamily = (typeof encodingFamilies)[number] | (string & {});
 export interface EncodingOption {
   name: string;
   type: "number" | "string" | "boolean";
+  /** Required on write, possibly in the text on read. */
   required: boolean;
   default?: number | string | boolean;
   description: string;

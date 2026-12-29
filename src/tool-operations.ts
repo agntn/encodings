@@ -22,6 +22,7 @@ import {
   MAX_CANDIDATES,
   MAX_FEN_FIELD_LENGTH,
   MAX_NAME_LENGTH,
+  MAX_PREFIX_LENGTH,
   MAX_SYMBOLS_LENGTH,
   MAX_TEXT_LENGTH,
   OUTPUT_FORMATS,
@@ -239,6 +240,7 @@ function optionsArgument(value: unknown): object {
 
 /** Longest value of each free text option, checked here as the schema checks it. */
 const OPTION_LENGTHS: Readonly<Record<string, number>> = {
+  prefix: MAX_PREFIX_LENGTH,
   symbols: MAX_SYMBOLS_LENGTH,
   digits: MAX_SYMBOLS_LENGTH,
   codebook: MAX_SYMBOLS_LENGTH,
