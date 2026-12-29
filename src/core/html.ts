@@ -10,7 +10,7 @@ export interface HtmlOptions {
 }
 
 /** A hex or decimal reference, or `&` and a name; the `;` is optional for both. */
-const REFERENCE = /&(?:#(?:[Xx]([\dA-Fa-f]+)|(\d+))|([\dA-Za-z]+));?/gu;
+const REFERENCE = /&(#(?:[Xx][\dA-Fa-f]+|\d+)|[\dA-Za-z]+);?/gu;
 
 /** Longest name in `LEGACY_NAMES`. */
 const LEGACY_LENGTH = 6;
@@ -161,19 +161,11 @@ export const html = {
    */
   decode(text: string): Uint8Array {
     requireText("html: decode", text);
-    const decoded = text.replaceAll(
-      REFERENCE,
-      (
-        reference,
-        hex: string | undefined,
-        decimal: string | undefined,
-        name: string | undefined,
-      ) => {
-        if (hex !== undefined) return numeric(codePoint(hex, 16));
-        if (decimal !== undefined) return numeric(codePoint(decimal, 10));
-        return namedReference(reference, name ?? "");
-      },
-    );
+    const decoded = text.replaceAll(REFERENCE, (reference, body: string) => {
+      if (body[0] !== "#") return namedReference(reference, body);
+      if (body[1] === "x" || body[1] === "X") return numeric(codePoint(body.slice(2), 16));
+      return numeric(codePoint(body.slice(1), 10));
+    });
     return toBytes(decoded);
   },
 } as const;

@@ -84,7 +84,7 @@ const RFC4648 = [
 ] as const;
 
 describe("RFC 4648 test vectors", () => {
-  it.each(RFC4648)("%j", (input, b64, b32, b32h) => {
+  it.for(RFC4648)("%j", ([input, b64, b32, b32h]) => {
     expect(base64.encode(text(input))).toBe(b64);
     expect(base32.encode(text(input))).toBe(b32);
     expect(base32.encode(text(input), { alphabet: "hex" })).toBe(b32h);
@@ -683,7 +683,7 @@ describe("base32 and base64 decoding rules", () => {
     );
   });
 
-  it.each([
+  it.for([
     [
       "base32 hex",
       "CO",
@@ -709,7 +709,7 @@ describe("base32 and base64 decoding rules", () => {
       "-_9",
       (value: string, canonical: boolean) => base64.decode(value, { alphabet: "url", canonical }),
     ],
-  ] as const)("refuses %s leftover bits on request", (_, written, other, decode) => {
+  ] as const)("refuses %s leftover bits on request", ([, written, other, decode]) => {
     expect(decode(other, false)).toEqual(decode(written, true));
     expect(() => decode(other, true)).toThrow("leaves non-zero bits after the last byte");
   });
@@ -1986,7 +1986,7 @@ describe("rlp", () => {
   });
 
   /* The two mainnet transactions of agntn/keys#270: each digest recovers the listed `from`. */
-  it.each([
+  it.for([
     [
       "legacy with EIP-155",
       "f8a980850649534e0082cb32946b175474e89094c44da98b954eedeac495271d0f80b844a9059cbb000000000000000000000000d8d8bc3bb68ec59a8491af4257522dfe4f0b94120000000000000000000000000000000000000000000000056bc75e2d6310000026a06c4de940075ed7c67661cc141747c80bffdd5a48d0a9c49fedc95ff53270a72ca034f8ce13d98c42ff8af4e93f399aa20e44988973c1b0ae24d3c9bfbb4ef7ba81",
@@ -2001,7 +2001,7 @@ describe("rlp", () => {
       [],
       "9b5cfa17969993d9a389747871fd5a80e82d829b276fa8245492806182b84ea6",
     ],
-  ] as const)("rebuilds the signing digest of a %s transaction", (_, raw, kept, tail, digest) => {
+  ] as const)("rebuilds the signing digest of a %s transaction", ([, raw, kept, tail, digest]) => {
     const bytes = hex.decode(raw);
     const typed = bytes[0] === 2;
     const body = typed ? bytes.subarray(1) : bytes;
@@ -2791,10 +2791,10 @@ describe("square", () => {
       expect(square.encode(new Uint8Array(8), { bitboard: true })).toBe("");
     });
 
-    it.each([
+    it.for([
       ["e4 E4", {}, 3, "e4 at index 3 is already on the board"],
       ["(4, 3) (4,3)", { pairs: true }, 7, "e4 at index 7 is already on the board"],
-    ] as const)("refuses the square %s twice", (input, options, index, message) => {
+    ] as const)("refuses the square %s twice", ([input, options, index, message]) => {
       const decode = () => square.decode(input, { ...options, bitboard: true });
       expect(decode).toThrow(expect.objectContaining({ name: "DecodeError", index }));
       expect(decode).toThrow(message);

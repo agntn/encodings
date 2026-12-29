@@ -6,6 +6,11 @@ import type { Decoded, Encoding, EncodingInfo, EncodingOption } from "./types.ts
 /** Option values one reading of a text used, such as `{ alphabet: "hex" }` for base32. */
 type Reading = Readonly<Record<string, string | number | boolean>>;
 
+interface DecodedReading {
+  readonly options: Reading;
+  readonly decoded: Decoded;
+}
+
 /** One encoding a text decodes in, with how much the result supports it. */
 export interface EncodingCandidate {
   /** Registry name. */
@@ -185,24 +190,6 @@ function marks(checksum: boolean, frame: string | undefined): { score: number; r
 }
 
 /**
- * Whether a decoding backs a layer of `peel`: a checksum, framing or enough readable text.
- *
- * @param checksum - Whether a checksum matched.
- * @param frame - Framing found in the text, if any.
- * @param readable - Whether the bytes read as text.
- * @param length - How many bytes it decoded to.
- * @returns {boolean} Whether something confirms it.
- */
-function backed(
-  checksum: boolean,
-  frame: string | undefined,
-  readable: boolean,
-  length: number,
-): boolean {
-  return checksum || frame !== undefined || (readable && length >= MIN_TEXT_BYTES);
-}
-
-/**
  * Whether a decoding counts at all: one that reads nearly anything needs enough readable text.
  *
  * @param encoding - Registry name.
@@ -216,28 +203,24 @@ function speaks(encoding: string, readable: boolean, length: number): boolean {
 }
 
 /**
- * Scores one decoding of the text. `R&D` is valid HTML and ASCII valid Quoted-Printable, so both
- * count only with their framing.
+ * Scores one reading that passed the framing check.
  *
- * @param info - The encoding's metadata.
- * @param reading - Decode options of the reading.
- * @param text - The text as given.
- * @param decoded - What the encoding decoded it to.
- * @returns {Scored | undefined} The candidate, or nothing when this decoding says nothing.
+ * @param info - Encoding metadata.
+ * @param frame - Recognized framing, if any.
+ * @param reading - Options and decoded bytes.
+ * @returns {Scored | undefined} A candidate if the reading counts.
  */
 function candidate(
   info: EncodingInfo,
-  reading: Reading,
-  text: string,
-  decoded: Decoded,
+  frame: string | undefined,
+  reading: DecodedReading,
 ): Scored | undefined {
-  const frame = framing(info.name, reading, text);
-  if (FRAMED_ONLY.has(info.name) && !frame) return undefined;
+  const { decoded, options } = reading;
   const asText = utf8(decoded.bytes);
   const share = asText === undefined ? 0 : printable(asText);
   const readable = share >= 0.95;
   if (!speaks(info.name, readable, decoded.bytes.length)) return undefined;
-  const checksum = checksummed(info, reading);
+  const checksum = checksummed(info, options);
   const { reasons, score: marked } = marks(checksum, frame);
   let score = marked;
   score += WEIGHTS.text * share;
@@ -253,7 +236,8 @@ function candidate(
     ...(asText === undefined ? {} : { text: asText }),
     details: decoded.details,
   };
-  const confirmed = backed(checksum, frame, readable, decoded.bytes.length);
+  const confirmed =
+    checksum || frame !== undefined || (readable && decoded.bytes.length >= MIN_TEXT_BYTES);
   return { candidate, confirmed, readable };
 }
 
@@ -336,7 +320,7 @@ function attempt(name: string, text: string, own: Uint8Array): Scored[] {
   const encoding = create(name);
   const info = encoding.info();
   if (info.family === "base58" && text.length > BASE58_MAX_LENGTH) return [];
-  const kept: { options: Reading; decoded: Decoded }[] = [];
+  const kept: DecodedReading[] = [];
   for (const options of readings(info)) {
     const decoded = read(encoding, text, options);
     if (decoded && !kept.some((seen) => equalBytes(seen.decoded.bytes, decoded.bytes))) {
@@ -345,8 +329,11 @@ function attempt(name: string, text: string, own: Uint8Array): Scored[] {
   }
   return kept
     .filter(({ decoded }) => decoded.bytes.length > 0 && !equalBytes(decoded.bytes, own))
-    .flatMap(({ options, decoded }) => {
-      const scored = candidate(info, options, text, decoded);
+    .flatMap((reading) => {
+      const { options } = reading;
+      const frame = framing(info.name, options, text);
+      if (FRAMED_ONLY.has(info.name) && !frame) return [];
+      const scored = candidate(info, frame, reading);
       if (!scored) return [];
       if (Object.keys(options).length === 0) return [scored];
       return [{ ...scored, candidate: { ...scored.candidate, options } }];

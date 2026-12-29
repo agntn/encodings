@@ -66,22 +66,20 @@ function expandPrefix(prefix: string): number[] {
   return [...high, 0, ...low];
 }
 
+const OUTPUT_BITS = { 5: 8, 8: 5 } as const;
+
 /**
- * Regroups bits, most significant first: bytes to 5-bit words or back.
+ * Only the last word can take padding.
  *
- * @param data - Input groups.
+ * @param data - Bytes or checked words.
  * @param from - Bits per input group.
- * @param to - Bits per output group.
- * @param pad - Whether to pad a partial last group with zero bits; without it, leftover bits must
- * be fewer than `from` and all zero.
- * @returns {number[] | undefined} The groups, or `undefined` when the leftover bits break that rule.
+ * @returns {number[] | undefined} Regrouped bits, or nothing for bad padding.
  */
 function convertBits(
   data: Uint8Array | readonly number[],
-  from: number,
-  to: number,
-  pad: boolean,
+  from: keyof typeof OUTPUT_BITS,
 ): number[] | undefined {
+  const to = OUTPUT_BITS[from];
   let buffer = 0;
   let held = 0;
   const out: number[] = [];
@@ -95,7 +93,7 @@ function convertBits(
       out.push((buffer >> held) & mask);
     }
   }
-  if (pad) {
+  if (from === 8) {
     if (held > 0) out.push((buffer << (to - held)) & mask);
   } else if (held >= from || ((buffer << (to - held)) & mask) !== 0) {
     return undefined;
@@ -121,7 +119,7 @@ function isWord(value: number): boolean {
  */
 export function toWords(bytes: Uint8Array): number[] {
   requireBytes("bech32: toWords", bytes);
-  return convertBits(bytes, 8, 5, true)!;
+  return convertBits(bytes, 8)!;
 }
 
 /**
@@ -158,7 +156,7 @@ export function fromWords(words: readonly number[]): Uint8Array {
  */
 export function fromWordsUnsafe(words: readonly number[]): Uint8Array | undefined {
   if (!words.every(isWord)) return undefined;
-  const bytes = convertBits(words, 5, 8, false);
+  const bytes = convertBits(words, 5);
   return bytes && Uint8Array.from(bytes);
 }
 

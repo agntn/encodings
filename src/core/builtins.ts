@@ -103,20 +103,22 @@ function checked(
 }
 
 /**
- * Builds a built-in encoding from its metadata and two functions over checked values.
+ * Only checked options reach a codec.
  *
  * @param name - Registry name.
  * @param about - Metadata.
- * @param write - Encodes bytes with checked option values.
- * @param read - Decodes text with the checked values of the options marked `decode`.
+ * @param codec - Writer and reader.
  * @returns {Encoding} The encoding.
  */
 function define(
   name: string,
   about: About,
-  write: (bytes: Uint8Array, values: Values) => string,
-  read: (text: string, values: Values) => Decoded | Uint8Array,
+  codec: {
+    readonly write: (bytes: Uint8Array, values: Values) => string;
+    readonly read: (text: string, values: Values) => Decoded | Uint8Array;
+  },
 ): Encoding {
+  const { write, read } = codec;
   const info: EncodingInfo = {
     name,
     checksum: false,
@@ -407,9 +409,11 @@ export const builtins: readonly Encoding[] = [
         },
       ],
     },
-    (bytes, values) =>
-      binary.encode(bytes, { ...binaryOptions(values), separate: values["separate"] === true }),
-    (text, values) => binary.decode(text, binaryOptions(values)),
+    {
+      write: (bytes, values) =>
+        binary.encode(bytes, { ...binaryOptions(values), separate: values["separate"] === true }),
+      read: (text, values) => binary.decode(text, binaryOptions(values)),
+    },
   ),
   define(
     "octal",
@@ -429,8 +433,10 @@ export const builtins: readonly Encoding[] = [
         },
       ],
     },
-    (bytes, values) => octal.encode(bytes, { separate: values["separate"] === true }),
-    (text) => octal.decode(text),
+    {
+      write: (bytes, values) => octal.encode(bytes, { separate: values["separate"] === true }),
+      read: (text) => octal.decode(text),
+    },
   ),
   define(
     "decimal",
@@ -460,12 +466,14 @@ export const builtins: readonly Encoding[] = [
         },
       ],
     },
-    (bytes, values) =>
-      decimal.encode(bytes, {
-        codepoints: values["codepoints"] === true,
-        separate: values["separate"] === true,
-      }),
-    (text, values) => decimal.decode(text, { codepoints: values["codepoints"] === true }),
+    {
+      write: (bytes, values) =>
+        decimal.encode(bytes, {
+          codepoints: values["codepoints"] === true,
+          separate: values["separate"] === true,
+        }),
+      read: (text, values) => decimal.decode(text, { codepoints: values["codepoints"] === true }),
+    },
   ),
   define(
     "integer",
@@ -509,12 +517,14 @@ export const builtins: readonly Encoding[] = [
         },
       ],
     },
-    (bytes, values) => integer.encode(bytes, integerOptions(values)),
-    (text, values) =>
-      integer.decode(text, {
-        ...integerOptions(values),
-        ...(values["width"] === undefined ? {} : { width: Number(values["width"]) }),
-      }),
+    {
+      write: (bytes, values) => integer.encode(bytes, integerOptions(values)),
+      read: (text, values) =>
+        integer.decode(text, {
+          ...integerOptions(values),
+          ...(values["width"] === undefined ? {} : { width: Number(values["width"]) }),
+        }),
+    },
   ),
   define(
     "hex",
@@ -544,12 +554,14 @@ export const builtins: readonly Encoding[] = [
         },
       ],
     },
-    (bytes, values) =>
-      hex.encode(bytes, {
-        codepoints: values["codepoints"] === true,
-        upper: values["upper"] === true,
-      }),
-    (text, values) => hex.decode(text, { codepoints: values["codepoints"] === true }),
+    {
+      write: (bytes, values) =>
+        hex.encode(bytes, {
+          codepoints: values["codepoints"] === true,
+          upper: values["upper"] === true,
+        }),
+      read: (text, values) => hex.decode(text, { codepoints: values["codepoints"] === true }),
+    },
   ),
   define(
     "base32",
@@ -581,16 +593,18 @@ export const builtins: readonly Encoding[] = [
         CANONICAL,
       ],
     },
-    (bytes, values) =>
-      base32.encode(bytes, {
-        alphabet: String(values["alphabet"]) as Base32Alphabet,
-        padding: values["padding"] === true,
-      }),
-    (text, values) =>
-      base32.decode(text, {
-        alphabet: String(values["alphabet"]) as Base32Alphabet,
-        canonical: values["canonical"] === true,
-      }),
+    {
+      write: (bytes, values) =>
+        base32.encode(bytes, {
+          alphabet: String(values["alphabet"]) as Base32Alphabet,
+          padding: values["padding"] === true,
+        }),
+      read: (text, values) =>
+        base32.decode(text, {
+          alphabet: String(values["alphabet"]) as Base32Alphabet,
+          canonical: values["canonical"] === true,
+        }),
+    },
   ),
   define(
     "base45",
@@ -602,8 +616,7 @@ export const builtins: readonly Encoding[] = [
       standard: "RFC 9285",
       alphabet: "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:",
     },
-    (bytes) => base45.encode(bytes),
-    (text) => base45.decode(text),
+    { write: (bytes) => base45.encode(bytes), read: (text) => base45.decode(text) },
   ),
   define(
     "base58",
@@ -647,8 +660,10 @@ export const builtins: readonly Encoding[] = [
         },
       ],
     },
-    (bytes, values) => base58.encode(bytes, base58Options(values)),
-    (text, values) => base58.decode(text, base58Options(values)),
+    {
+      write: (bytes, values) => base58.encode(bytes, base58Options(values)),
+      read: (text, values) => base58.decode(text, base58Options(values)),
+    },
   ),
   define(
     "base64",
@@ -680,16 +695,18 @@ export const builtins: readonly Encoding[] = [
         CANONICAL,
       ],
     },
-    (bytes, values) =>
-      base64.encode(bytes, {
-        alphabet: String(values["alphabet"]) as Base64Alphabet,
-        padding: values["padding"] === true,
-      }),
-    (text, values) =>
-      base64.decode(text, {
-        alphabet: String(values["alphabet"]) as Base64Alphabet,
-        canonical: values["canonical"] === true,
-      }),
+    {
+      write: (bytes, values) =>
+        base64.encode(bytes, {
+          alphabet: String(values["alphabet"]) as Base64Alphabet,
+          padding: values["padding"] === true,
+        }),
+      read: (text, values) =>
+        base64.decode(text, {
+          alphabet: String(values["alphabet"]) as Base64Alphabet,
+          canonical: values["canonical"] === true,
+        }),
+    },
   ),
   define(
     "base85",
@@ -720,13 +737,15 @@ export const builtins: readonly Encoding[] = [
         },
       ],
     },
-    (bytes, values) =>
-      base85.encode(bytes, {
-        alphabet: String(values["alphabet"]) as Base85Alphabet,
-        delimiters: values["delimiters"] === true,
-      }),
-    (text, values) =>
-      base85.decode(text, { alphabet: String(values["alphabet"]) as Base85Alphabet }),
+    {
+      write: (bytes, values) =>
+        base85.encode(bytes, {
+          alphabet: String(values["alphabet"]) as Base85Alphabet,
+          delimiters: values["delimiters"] === true,
+        }),
+      read: (text, values) =>
+        base85.decode(text, { alphabet: String(values["alphabet"]) as Base85Alphabet }),
+    },
   ),
   define(
     "base91",
@@ -738,8 +757,7 @@ export const builtins: readonly Encoding[] = [
       alphabet:
         'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#$%&()*+,./:;<=>?@[]^_`{|}~"',
     },
-    (bytes) => base91.encode(bytes),
-    (text) => base91.decode(text),
+    { write: (bytes) => base91.encode(bytes), read: (text) => base91.decode(text) },
   ),
   define(
     "base256",
@@ -785,8 +803,10 @@ export const builtins: readonly Encoding[] = [
         },
       ],
     },
-    (bytes, values) => base256.encode(bytes, base256Options(values)),
-    (text, values) => base256.decode(text, base256Options(values)),
+    {
+      write: (bytes, values) => base256.encode(bytes, base256Options(values)),
+      read: (text, values) => base256.decode(text, base256Options(values)),
+    },
   ),
   define(
     "bech32",
@@ -822,13 +842,15 @@ export const builtins: readonly Encoding[] = [
         },
       ],
     },
-    (bytes, values) =>
-      (values["m"] === true ? bech32m : bech32).encode(
-        String(values["prefix"]),
-        bytes,
-        Number(values["limit"]),
-      ),
-    (text, values) => readBech32(text, values["m"] === true),
+    {
+      write: (bytes, values) =>
+        (values["m"] === true ? bech32m : bech32).encode(
+          String(values["prefix"]),
+          bytes,
+          Number(values["limit"]),
+        ),
+      read: (text, values) => readBech32(text, values["m"] === true),
+    },
   ),
   define(
     "cashaddr",
@@ -849,13 +871,15 @@ export const builtins: readonly Encoding[] = [
         },
       ],
     },
-    (bytes, values) => cashaddr.encode(String(values["prefix"]), bytes),
-    (text, values) => {
-      const { bytes, prefix: network } = cashaddr.decode(
-        text,
-        values["prefix"] as string | undefined,
-      );
-      return { bytes, details: { prefix: network } };
+    {
+      write: (bytes, values) => cashaddr.encode(String(values["prefix"]), bytes),
+      read: (text, values) => {
+        const { bytes, prefix: network } = cashaddr.decode(
+          text,
+          values["prefix"] as string | undefined,
+        );
+        return { bytes, details: { prefix: network } };
+      },
     },
   ),
   define(
@@ -883,15 +907,17 @@ export const builtins: readonly Encoding[] = [
         },
       ],
     },
-    (bytes, values) =>
-      uuencode.encode(bytes, { name: String(values["name"]), mode: String(values["mode"]) }),
-    (text): Decoded => {
-      const header = /^begin ([0-7]{3,4}) (.+)$/mu.exec(text);
-      const bytes = uuencode.decode(text);
-      return {
-        bytes,
-        details: header ? { mode: header[1]!, name: header[2]!.replace(/\r$/u, "") } : {},
-      };
+    {
+      write: (bytes, values) =>
+        uuencode.encode(bytes, { name: String(values["name"]), mode: String(values["mode"]) }),
+      read: (text): Decoded => {
+        const header = /^begin ([0-7]{3,4}) (.+)$/mu.exec(text);
+        const bytes = uuencode.decode(text);
+        return {
+          bytes,
+          details: header ? { mode: header[1]!, name: header[2]!.replace(/\r$/u, "") } : {},
+        };
+      },
     },
   ),
   define(
@@ -903,8 +929,10 @@ export const builtins: readonly Encoding[] = [
       standard: "RFC 2045 §6.7",
       alphabet: PRINTABLE_ASCII,
     },
-    (bytes) => quotedPrintable.encode(bytes),
-    (text) => quotedPrintable.decode(text),
+    {
+      write: (bytes) => quotedPrintable.encode(bytes),
+      read: (text) => quotedPrintable.decode(text),
+    },
   ),
   define(
     "html",
@@ -925,8 +953,10 @@ export const builtins: readonly Encoding[] = [
         },
       ],
     },
-    (bytes, values) => html.encode(bytes, { ascii: values["ascii"] === true }),
-    (text) => html.decode(text),
+    {
+      write: (bytes, values) => html.encode(bytes, { ascii: values["ascii"] === true }),
+      read: (text) => html.decode(text),
+    },
   ),
   define(
     "ita2",
@@ -973,9 +1003,11 @@ export const builtins: readonly Encoding[] = [
         },
       ],
     },
-    (bytes, values) =>
-      ita2.encode(bytes, { ...ita2Options(values), separate: values["separate"] === true }),
-    (text, values) => ita2.decode(text, ita2Options(values)),
+    {
+      write: (bytes, values) =>
+        ita2.encode(bytes, { ...ita2Options(values), separate: values["separate"] === true }),
+      read: (text, values) => ita2.decode(text, ita2Options(values)),
+    },
   ),
   define(
     "prefix",
@@ -1020,9 +1052,11 @@ export const builtins: readonly Encoding[] = [
         },
       ],
     },
-    (bytes, values) =>
-      prefix.encode(bytes, { ...prefixOptions(values), separate: values["separate"] === true }),
-    readPrefix,
+    {
+      write: (bytes, values) =>
+        prefix.encode(bytes, { ...prefixOptions(values), separate: values["separate"] === true }),
+      read: readPrefix,
+    },
   ),
   define(
     "square",
@@ -1060,8 +1094,10 @@ export const builtins: readonly Encoding[] = [
         },
       ],
     },
-    (bytes, values) => square.encode(bytes, squareOptions(values)),
-    (text, values) => square.decode(text, squareOptions(values)),
+    {
+      write: (bytes, values) => square.encode(bytes, squareOptions(values)),
+      read: (text, values) => square.decode(text, squareOptions(values)),
+    },
   ),
   define(
     "fen",
@@ -1130,7 +1166,6 @@ export const builtins: readonly Encoding[] = [
         },
       ],
     },
-    (bytes, values) => fen.encode(bytes, fenEncodeOptions(values)),
-    readFen,
+    { write: (bytes, values) => fen.encode(bytes, fenEncodeOptions(values)), read: readFen },
   ),
 ];

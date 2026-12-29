@@ -56,12 +56,6 @@ interface Placed {
   readonly at: number;
 }
 
-/** A value read from the text and the index just past it. */
-interface Read<T> {
-  readonly value: T;
-  readonly next: number;
-}
-
 const NAME = "square";
 
 export const FILES = "abcdefgh";
@@ -193,76 +187,57 @@ function characterAt(text: string, at: number): string {
 }
 
 /**
- * Steps over one punctuation mark of a pair, spaces before it allowed.
- *
- * @param text - The text.
- * @param start - Where the mark may start, after spaces.
- * @param mark - `(`, `,` or `)`.
- * @param pair - Index of the pair, for errors.
- * @returns {number} The index after the mark.
- */
-function passMark(text: string, start: number, mark: string, pair: number): number {
-  const at = skip(text, start, SPACE);
-  if (at >= text.length) {
-    throw new DecodeError(NAME, `the pair at index ${pair} ends before its ${mark}`);
-  }
-  if (text[at] !== mark) {
-    const hint = mark === "(" ? "; for names such as e4, leave pairs off" : "";
-    throw new DecodeError(NAME, `${named(characterAt(text, at))} where ${mark} goes${hint}`, at);
-  }
-  return at + 1;
-}
-
-/**
- * Reads the file or the rank of a pair: one digit from 0 to 7.
- *
- * @param text - The text.
- * @param start - Where the digit may start, after spaces.
- * @param what - `file` or `rank`, for errors.
- * @param pair - Index of the pair, for errors.
- * @returns {Read<number>} The digit's value.
- */
-function coordinate(text: string, start: number, what: string, pair: number): Read<number> {
-  const at = skip(text, start, SPACE);
-  if (at >= text.length) {
-    throw new DecodeError(NAME, `the pair at index ${pair} ends before its ${what}`);
-  }
-  const character = characterAt(text, at);
-  if (!/^[0-7]$/u.test(character)) {
-    throw new DecodeError(NAME, `${named(character)} is not a ${what}, 0 to 7`, at);
-  }
-  return { value: Number(character), next: at + 1 };
-}
-
-/**
- * Reads one pair such as `(4, 3)`.
- *
- * @param text - The text.
- * @param start - Index of its `(`.
- * @returns {Read<Square>} The square.
- */
-function pairOf(text: string, start: number): Read<Square> {
-  const file = coordinate(text, passMark(text, start, "(", start), "file", start);
-  const rank = coordinate(text, passMark(text, file.next, ",", start), "rank", start);
-  return {
-    value: { file: file.value, rank: rank.value },
-    next: passMark(text, rank.next, ")", start),
-  };
-}
-
-/**
- * Reads squares written as pairs, split by whitespace or commas.
+ * A pair's index belongs to its opening parenthesis.
  *
  * @param text - The text.
  * @returns {Placed[]} The squares.
  */
 function pairsOf(text: string): Placed[] {
   const squares: Placed[] = [];
-  let at = skip(text, 0, SEPARATOR);
-  while (at < text.length) {
-    const pair = pairOf(text, at);
-    squares.push({ square: pair.value, at });
-    at = skip(text, pair.next, SEPARATOR);
+  let start = skip(text, 0, SEPARATOR);
+  let at = start;
+
+  /** @param part - What the pair still needs. */
+  function skipSpaces(part: string): void {
+    at = skip(text, at, SPACE);
+    if (at >= text.length) {
+      throw new DecodeError(NAME, `the pair at index ${start} ends before its ${part}`);
+    }
+  }
+
+  /** @param mark - Expected punctuation. */
+  function passMark(mark: "(" | "," | ")"): void {
+    skipSpaces(mark);
+    if (text[at] !== mark) {
+      const hint = mark === "(" ? "; for names such as e4, leave pairs off" : "";
+      throw new DecodeError(NAME, `${named(characterAt(text, at))} where ${mark} goes${hint}`, at);
+    }
+    at++;
+  }
+
+  /**
+   * @param what - File or rank, for errors.
+   * @returns {number} One digit, 0 to 7.
+   */
+  function coordinate(what: "file" | "rank"): number {
+    skipSpaces(what);
+    const character = characterAt(text, at);
+    if (!/^[0-7]$/u.test(character)) {
+      throw new DecodeError(NAME, `${named(character)} is not a ${what}, 0 to 7`, at);
+    }
+    at++;
+    return Number(character);
+  }
+
+  while (start < text.length) {
+    passMark("(");
+    const file = coordinate("file");
+    passMark(",");
+    const rank = coordinate("rank");
+    passMark(")");
+    squares.push({ square: { file, rank }, at: start });
+    at = skip(text, at, SEPARATOR);
+    start = at;
   }
   return squares;
 }
