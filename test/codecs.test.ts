@@ -55,10 +55,12 @@ import {
   chessSquares,
   codePages,
   codePoints,
+  crypo,
   gnupg,
   gsmg,
   integers,
   javascript,
+  meganTxt,
   monero,
   prefixCodes,
   protoc,
@@ -613,6 +615,35 @@ describe("base32 and base64 decoding rules", () => {
     expect(base64.decode("-_8", { alphabet: "url" })).toEqual(bytes);
     expect(() => base64.decode("-_8")).toThrow('"-" (U+002D) at index 0 is not in the alphabet');
     expect(() => base64.decode("+/8", { alphabet: "url" })).toThrow("not in the alphabet");
+  });
+
+  it.each([
+    ["megan35", "5"],
+    ["atom128", "C"],
+  ] as const)("reads and writes %s with or without its padding", (alphabet, pad) => {
+    for (const row of crypo) {
+      const bytes = hex.decode(row.hex);
+      const encoded = row[alphabet];
+      const unpadded = encoded.replaceAll(pad, "");
+      expect(base64.encode(bytes, { alphabet })).toBe(encoded);
+      expect(base64.encode(bytes, { alphabet, padding: false })).toBe(unpadded);
+      expect(base64.decode(encoded, { alphabet, canonical: true })).toEqual(bytes);
+      expect(base64.decode(unpadded, { alphabet })).toEqual(bytes);
+    }
+    expect(() => base64.decode("a_aa", { alphabet })).toThrow("at index 1 is not in the alphabet");
+    expect(() => base64.decode(`bb${pad}`, { alphabet })).toThrow("length needs 2");
+    expect(() => base64.decode(`bb${pad}\n=`, { alphabet })).toThrow(
+      "character after padding at index 4",
+    );
+  });
+
+  it("reads MEGAN.txt as MEGAN-35 then ATOM-128, not the other way round", () => {
+    const atom = read(base64.decode(meganTxt.text, { alphabet: "megan35" }));
+    const result = base64.decode(atom, { alphabet: "atom128" });
+    expect(hex.encode(sha256(result))).toBe(meganTxt.wifSha256);
+
+    const reversed = read(base64.decode(meganTxt.text, { alphabet: "atom128" }));
+    expect(() => base64.decode(reversed, { alphabet: "megan35" })).toThrow(DecodeError);
   });
 
   it("reads the extended hex alphabet only on request", () => {

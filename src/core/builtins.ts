@@ -654,9 +654,9 @@ export const builtins: readonly Encoding[] = [
     "base64",
     {
       label: "Base64",
-      description: "Letters, digits, + and /, or - and _ in the url alphabet, padded with =",
+      description: "Three bytes as four characters. The default alphabet pads with =",
       family: "base64",
-      standard: "RFC 4648 §4 and §5",
+      standard: "RFC 4648 §4 and §5, CRYPO MEGAN-35 and ATOM-128",
       alphabet: `${BASE64_RFC}+/`,
       padding: true,
       options: [
@@ -666,7 +666,8 @@ export const builtins: readonly Encoding[] = [
           required: false,
           default: "standard",
           choices: [...BASE64_ALPHABETS],
-          description: "standard (+ and /) or url (- and _, safe in URLs and file names)",
+          description:
+            "standard (+ and /), url (- and _, safe in URLs and file names), megan35 (pads with 5) or atom128 (pads with C)",
           decode: true,
         },
         {
@@ -674,7 +675,7 @@ export const builtins: readonly Encoding[] = [
           type: "boolean",
           required: false,
           default: true,
-          description: "Pad the last block with = to four characters",
+          description: "Pad the last block to four characters",
         },
         CANONICAL,
       ],

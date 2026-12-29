@@ -348,6 +348,15 @@ const answeredChecksum = computed(() => {
   return answeredEntry.value.info.checksum || (option !== undefined && sent?.[option] === true);
 });
 
+/** Even a trailing `=` can be data. */
+const answeredPadding = computed(() => {
+  const { info } = answeredEntry.value;
+  if (!info.padding || answer.value.kind !== "encode") return "none";
+  const { byteLength, text } = answer.value.details;
+  const digits = Math.ceil((byteLength * 8) / Math.log2(alphabetSize(info)));
+  return text.length > digits ? JSON.stringify(text.slice(digits)) : "none";
+});
+
 /** The same call as one CLI line. */
 const cliLine = computed(() => {
   switch (operation.value) {
@@ -1122,15 +1131,7 @@ const identifyLimit = MAX_CANDIDATES;
               </div>
               <div>
                 <dt>{{ answeredChecksum ? "Checksum" : "Padding" }}</dt>
-                <dd>
-                  {{
-                    answeredChecksum
-                      ? "checked on decode"
-                      : answeredEntry.info.padding
-                        ? "= to a whole block"
-                        : "none"
-                  }}
-                </dd>
+                <dd>{{ answeredChecksum ? "checked on decode" : answeredPadding }}</dd>
               </div>
             </dl>
           </div>

@@ -5,9 +5,9 @@ import { radix2, type PaddedCodec } from "./radix2.ts";
 const LETTERS_AND_DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
 /** The base64 alphabets, in the order `info().options` lists them. */
-export const BASE64_ALPHABETS = ["standard", "url"] as const;
+export const BASE64_ALPHABETS = ["standard", "url", "megan35", "atom128"] as const;
 
-/** A base64 alphabet: RFC 4648 §4 (`standard`) or §5 (`url`). */
+/** The two RFC 4648 alphabets and CRYPO's MEGAN-35 and ATOM-128. */
 export type Base64Alphabet = (typeof BASE64_ALPHABETS)[number];
 
 /** Options for reading and writing base64. */
@@ -24,36 +24,33 @@ export interface Base64DecodeOptions extends Base64Options {
 
 /** Options for base64 output. */
 export interface Base64EncodeOptions extends Base64Options {
-  /** Pad the last block with `=` to four characters. Default: true. */
+  /** Pad the last block to four characters. Default: true. */
   padding?: boolean;
 }
 
-/** RFC 4648 base64 in either of its two alphabets. */
+/** Base64 over bytes, without CRYPO's extra text escaping. */
 export interface Base64Codec {
   encode(bytes: Uint8Array, options?: Readonly<Base64EncodeOptions>): string;
   decode(text: string, options?: Readonly<Base64DecodeOptions>): Uint8Array;
 }
 
+const BASE64 = { name: "base64", padding: true, ignore: ASCII_WHITESPACE };
 const CODECS: Readonly<Record<Base64Alphabet, PaddedCodec>> = {
-  standard: radix2({
-    name: "base64",
-    alphabet: `${LETTERS_AND_DIGITS}+/`,
-    padding: true,
-    ignore: ASCII_WHITESPACE,
+  standard: radix2({ ...BASE64, alphabet: `${LETTERS_AND_DIGITS}+/` }),
+  url: radix2({ ...BASE64, alphabet: `${LETTERS_AND_DIGITS}-_` }),
+  megan35: radix2({
+    ...BASE64,
+    alphabet: "3GHIJKLMNOPQRSTUb=cdefghijklmnopWXYZ/12+406789VaqrstuvwxyzABCDEF",
+    padChar: "5",
   }),
-  url: radix2({
-    name: "base64",
-    alphabet: `${LETTERS_AND_DIGITS}-_`,
-    padding: true,
-    ignore: ASCII_WHITESPACE,
+  atom128: radix2({
+    ...BASE64,
+    alphabet: "/128GhIoPQROSTeUbADfgHijKLM+n0pFWXY456xyzB7=39VaqrstJklmNuZvwcdE",
+    padChar: "C",
   }),
 };
 
-/**
- * Base64 (RFC 4648 §4): letters, digits, `+` and `/`, padded with `=` to blocks of four. The
- * `url` alphabet writes `-` and `_` instead, and JWT also sets `padding` false. Decoding skips
- * whitespace.
- */
+/** RFC 4648 pads with `=`, MEGAN-35 with `5` and ATOM-128 with `C`. */
 export const base64: Base64Codec = {
   encode: (bytes, options = {}) =>
     byAlphabet(CODECS, options.alphabet, "standard").encode(bytes, {

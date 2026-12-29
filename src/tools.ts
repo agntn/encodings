@@ -63,7 +63,7 @@ const encoding = Type.String({
 const alphabet = Type.Optional(
   Type.Enum(ALPHABETS, {
     description:
-      "base32: standard, hex, crockford or z. base58: bitcoin, flickr or ripple. base64: standard or url. base85: rfc1924, ascii85 or z85. base256: emoji. ita2: ita2, ita1 or us-tty",
+      "base32: standard, hex, crockford or z. base58: bitcoin, flickr or ripple. base64: standard, url, megan35 or atom128. base85: rfc1924, ascii85 or z85. base256: emoji. ita2: ita2, ita1 or us-tty",
   }),
 );
 const check = Type.Optional(
@@ -250,7 +250,7 @@ export const encodeSchema = closed({
         Type.Boolean({ description: "base85 with the ascii85 alphabet: wrap in <~ and ~>" }),
       ),
       padding: Type.Optional(
-        Type.Boolean({ description: "base32 and base64: pad with = (default true)" }),
+        Type.Boolean({ description: "base32 and base64: pad the last block (default true)" }),
       ),
       name: Type.Optional(
         Type.String({

@@ -103,6 +103,8 @@ describe("encodings CLI", { timeout: 20_000 }, () => {
       "baabaaa bbabaab\n",
     );
     expect(run("decode", "base64", "__s", "--alphabet", "url", "-o", "hex").stdout).toBe("fffb\n");
+    expect(run("encode", "base64", "D", "--alphabet", "megan35").stdout).toBe("=355\n");
+    expect(run("decode", "base64", "Alw=", "--alphabet", "atom128").stdout).toBe("Go+");
     expect(run("decode", "base85", "<~z~>", "--alphabet", "ascii85", "-o", "hex").stdout).toBe(
       "00000000\n",
     );

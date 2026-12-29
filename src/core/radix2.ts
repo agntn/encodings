@@ -7,8 +7,10 @@ export interface Radix2Spec {
   name: string;
   /** Characters in value order; the length is a power of two. */
   alphabet: string;
-  /** Whether encoding pads the last block with `=`. Decoding takes the text with or without it. */
+  /** Whether to pad the last block by default. */
   padding: boolean;
+  /** One ASCII character outside the alphabet. Default: `=`. */
+  padChar?: string;
   /** Whether decoding also takes the other case of each letter. */
   caseInsensitive?: boolean;
   /** Extra characters decoding reads as alphabet characters, such as Crockford's `O` for `0`. */
@@ -74,31 +76,6 @@ function valueMap(
 }
 
 /**
- * Splits trailing `=` padding off and refuses anything after it. The padding length waits for
- * {@link refusePaddingLength}, so a stray character in the data is named first.
- *
- * @param name - Registry name, for errors.
- * @param body - The text without ignored characters.
- * @param at - Index in the caller's text of an index in `body`.
- * @returns {{ data: string; pad: number }} The text without its padding, and how much it had.
- */
-function splitPadding(
-  name: string,
-  body: string,
-  at: (index: number) => number,
-): { data: string; pad: number } {
-  const padStart = body.indexOf("=");
-  if (padStart === -1) return { data: body, pad: 0 };
-  const pad = body.slice(padStart);
-  const stray = pad.search(/[^=]/u);
-  if (stray !== -1) {
-    const index = at(padStart + stray);
-    throw new DecodeError(name, `character after padding at index ${index}`, index);
-  }
-  return { data: body.slice(0, padStart), pad: pad.length };
-}
-
-/**
  * Refuses padding that is not exactly what the last block needs.
  *
  * @param name - Registry name, for errors.
@@ -146,6 +123,7 @@ function refuseLeftover(
  */
 export function radix2(spec: Radix2Spec): PaddedCodec {
   const { name, alphabet, padding, caseInsensitive = false, aliases = {}, ignore } = spec;
+  const padChar = spec.padChar ?? "=";
   const bits = Math.log2(alphabet.length);
   if (!Number.isInteger(bits) || bits < 1 || bits > 8) {
     throw new TypeError(`${name}: alphabet length ${alphabet.length} is not a power of two`);
@@ -154,6 +132,28 @@ export function radix2(spec: Radix2Spec): PaddedCodec {
   /** Characters in one padded block: base64 writes 3 bytes as 4, base32 writes 5 as 8. */
   const blockChars = 8 / gcd(8, bits);
   const values = valueMap(alphabet, aliases, caseInsensitive);
+
+  /**
+   * Leave the length check until after the digits pass.
+   *
+   * @param body - The text without ignored characters.
+   * @param at - Index in the original text.
+   * @returns {{ data: string; pad: number }} The digits and the number of padding characters.
+   */
+  function splitPadding(
+    body: string,
+    at: (index: number) => number,
+  ): { data: string; pad: number } {
+    const start = body.indexOf(padChar);
+    if (start === -1) return { data: body, pad: 0 };
+    for (let i = start + 1; i < body.length; i++) {
+      if (body[i] !== padChar) {
+        const index = at(i);
+        throw new DecodeError(name, `character after padding at index ${index}`, index);
+      }
+    }
+    return { data: body.slice(0, start), pad: body.length - start };
+  }
 
   return {
     encode(bytes, options = {}) {
@@ -173,7 +173,7 @@ export function radix2(spec: Radix2Spec): PaddedCodec {
       if (held > 0) out.point(alphabet.codePointAt((buffer << (bits - held)) & mask)!);
       if (options.padding ?? padding) {
         const rest = characters % blockChars;
-        if (rest > 0) out.text("=".repeat(blockChars - rest));
+        if (rest > 0) out.text(padChar.repeat(blockChars - rest));
       }
       return out.toString();
     },
@@ -183,7 +183,7 @@ export function radix2(spec: Radix2Spec): PaddedCodec {
       const body = ignore ? text.replaceAll(new RegExp(ignore.source, "gu"), "") : text;
       const at = (index: number): number =>
         ignore ? inputIndex(text, ignore.source, index) : index;
-      const { data, pad } = splitPadding(name, body, at);
+      const { data, pad } = splitPadding(body, at);
       const totalBits = data.length * bits;
       const out = new Uint8Array(Math.floor(totalBits / 8));
       let buffer = 0;
@@ -208,7 +208,6 @@ export function radix2(spec: Radix2Spec): PaddedCodec {
         }
         index += character.length;
       }
-      // Checked after the characters, so a stray character is named before the length it breaks.
       refusePaddingLength(name, data, pad, blockChars);
       if (totalBits % 8 >= bits) {
         throw new DecodeError(

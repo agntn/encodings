@@ -258,14 +258,20 @@ function candidate(
 }
 
 /**
- * The values of a `decode` option other than its default: the other choices of a choice, the
- * flipped value of a switch.
+ * A shuffled base64 alphabet leaves no signature worth guessing.
  *
+ * @param name - Registry name.
  * @param option - The option.
- * @returns {(string | boolean)[]} The values to try.
+ * @returns {(string | boolean)[]} Non-default values worth trying.
  */
-function alternatives(option: EncodingOption): (string | boolean)[] {
-  if (option.choices) return option.choices.filter((choice) => choice !== option.default);
+function alternatives(name: string, option: EncodingOption): (string | boolean)[] {
+  if (option.choices) {
+    const base64 = name === "base64" && option.name === "alphabet";
+    return option.choices.filter(
+      (choice) =>
+        choice !== option.default && !(base64 && (choice === "megan35" || choice === "atom128")),
+    );
+  }
   return option.type === "boolean" ? [option.default !== true] : [];
 }
 
@@ -282,8 +288,7 @@ function guessed(name: string, option: EncodingOption): boolean {
 }
 
 /**
- * Every combination of `decode` options changed from their default, such as base32's
- * `alphabet` or base58's `check`, fewest changes first, starting from the default reading.
+ * Try the defaults first, then combinations of the options worth guessing.
  *
  * @param info - The encoding's metadata.
  * @returns {Reading[]} Option values per reading.
@@ -294,7 +299,7 @@ function readings(info: EncodingInfo): Reading[] {
     .reduce<Reading[]>(
       (sets, option) => [
         ...sets,
-        ...alternatives(option).flatMap((value) =>
+        ...alternatives(info.name, option).flatMap((value) =>
           sets.map((set) => ({ ...set, [option.name]: value })),
         ),
       ],
