@@ -113,16 +113,28 @@ export interface CharsetConvertDetails {
 /** Characters shown of a decoded value per candidate before it is cut. */
 const PREVIEW_LENGTH = 200;
 
+const NAME_LENGTH = { max: MAX_NAME_LENGTH };
+const TEXT_LENGTH = { max: MAX_TEXT_LENGTH };
+const INPUT_LENGTH = { min: 0, max: MAX_TEXT_LENGTH };
+const INPUT_FORMAT = { allowed: INPUT_FORMATS, fallback: "utf8" } as const;
+const OUTPUT_FORMAT = { allowed: OUTPUT_FORMATS, fallback: "auto" } as const;
+const SOURCE_CHARSET = { allowed: CHARSET_FORMATS };
+const TARGET_CHARSET = { allowed: CHARSET_FORMATS, fallback: "utf8" } as const;
+
 /**
- * Checks a string argument.
+ * Only the encoder accepts empty input.
  *
- * @param name - Argument name, for the error.
- * @param value - The value as passed.
- * @param max - Longest allowed length.
- * @param min - Shortest allowed length.
- * @returns {string} The value.
+ * @param name - Argument name.
+ * @param value - Supplied value.
+ * @param limits - Length bounds, inclusive.
+ * @returns {string} The checked text.
  */
-function stringArgument(name: string, value: unknown, max: number, min = 1): string {
+function stringArgument(
+  name: string,
+  value: unknown,
+  limits: Readonly<{ max: number; min?: number }>,
+): string {
+  const { min = 1, max } = limits;
   if (value === undefined) throw new MissingOptionError(name, "must be a string");
   if (typeof value !== "string") throw new InvalidOptionError(name, value, "must be a string");
   if (value.length < min || value.length > max) {
@@ -136,20 +148,19 @@ function stringArgument(name: string, value: unknown, max: number, min = 1): str
 }
 
 /**
- * Checks an enum argument.
+ * Only an omitted argument gets the fallback.
  *
  * @param name - Argument name.
- * @param value - The value as passed.
- * @param allowed - Allowed values.
- * @param fallback - Value when it is absent; without one the argument is required.
- * @returns {T} The value.
+ * @param value - Supplied value.
+ * @param choices - Allowed values and optional default.
+ * @returns {T} The selected value.
  */
 function enumArgument<T extends string>(
   name: string,
   value: unknown,
-  allowed: readonly T[],
-  fallback?: T,
+  choices: Readonly<{ allowed: readonly T[]; fallback?: NoInfer<T> }>,
 ): T {
+  const { allowed, fallback } = choices;
   if (value === undefined && fallback !== undefined) return fallback;
   if (typeof value === "string" && (allowed as readonly string[]).includes(value))
     return value as T;
@@ -239,14 +250,14 @@ function optionsArgument(value: unknown): object {
 }
 
 /** Longest value of each free text option, checked here as the schema checks it. */
-const OPTION_LENGTHS: Readonly<Record<string, number>> = {
-  prefix: MAX_PREFIX_LENGTH,
-  symbols: MAX_SYMBOLS_LENGTH,
-  digits: MAX_SYMBOLS_LENGTH,
-  codebook: MAX_SYMBOLS_LENGTH,
-  sample: MAX_TEXT_LENGTH,
-  castling: MAX_FEN_FIELD_LENGTH,
-  enPassant: MAX_FEN_FIELD_LENGTH,
+const OPTION_LENGTHS: Readonly<Record<string, Readonly<{ max: number }>>> = {
+  prefix: { max: MAX_PREFIX_LENGTH },
+  symbols: { max: MAX_SYMBOLS_LENGTH },
+  digits: { max: MAX_SYMBOLS_LENGTH },
+  codebook: { max: MAX_SYMBOLS_LENGTH },
+  sample: TEXT_LENGTH,
+  castling: { max: MAX_FEN_FIELD_LENGTH },
+  enPassant: { max: MAX_FEN_FIELD_LENGTH },
 };
 
 /** Largest value of each number option that sizes the output, as the schema caps it. */
@@ -260,8 +271,8 @@ const OPTION_MAXIMA: Readonly<Record<string, number>> = { width: MAX_TEXT_LENGTH
  * @returns {string | number | boolean} The value.
  */
 function optionValue(key: string, value: unknown): string | number | boolean {
-  const max = Object.hasOwn(OPTION_LENGTHS, key) ? OPTION_LENGTHS[key] : undefined;
-  if (max !== undefined && typeof value === "string") return stringArgument(key, value, max);
+  const limits = Object.hasOwn(OPTION_LENGTHS, key) ? OPTION_LENGTHS[key] : undefined;
+  if (limits !== undefined && typeof value === "string") return stringArgument(key, value, limits);
   const most = Object.hasOwn(OPTION_MAXIMA, key) ? OPTION_MAXIMA[key] : undefined;
   if (most !== undefined && typeof value === "number" && value > most) {
     throw new InvalidOptionError(key, value, `must be at most ${most}`);
@@ -305,14 +316,9 @@ function pickOptions(
 export function encodingsEncode(
   params: Readonly<Record<string, unknown>>,
 ): ToolResult<EncodeDetails> {
-  const name = stringArgument("encoding", params["encoding"], MAX_NAME_LENGTH);
-  const input = stringArgument("input", params["input"], MAX_TEXT_LENGTH, 0);
-  const format: InputFormat = enumArgument(
-    "inputFormat",
-    params["inputFormat"],
-    INPUT_FORMATS,
-    "utf8",
-  );
+  const name = stringArgument("encoding", params["encoding"], NAME_LENGTH);
+  const input = stringArgument("input", params["input"], INPUT_LENGTH);
+  const format: InputFormat = enumArgument("inputFormat", params["inputFormat"], INPUT_FORMAT);
   const options = optionsArgument(params["options"]);
   const encoding = create(name);
   const info = encoding.info();
@@ -355,14 +361,9 @@ export function encodingsEncode(
 export function encodingsDecode(
   params: Readonly<Record<string, unknown>>,
 ): ToolResult<DecodeDetails> {
-  const name = stringArgument("encoding", params["encoding"], MAX_NAME_LENGTH);
-  const text = stringArgument("text", params["text"], MAX_TEXT_LENGTH);
-  const wanted: OutputFormat = enumArgument(
-    "outputFormat",
-    params["outputFormat"],
-    OUTPUT_FORMATS,
-    "auto",
-  );
+  const name = stringArgument("encoding", params["encoding"], NAME_LENGTH);
+  const text = stringArgument("text", params["text"], TEXT_LENGTH);
+  const wanted: OutputFormat = enumArgument("outputFormat", params["outputFormat"], OUTPUT_FORMAT);
   const options = optionsArgument(params["options"]);
   const encoding = create(name);
   const info = encoding.info();
@@ -511,7 +512,7 @@ function peeled(text: string, limit: number): ToolResult<IdentifyDetails> {
 export function encodingsIdentify(
   params: Readonly<Record<string, unknown>>,
 ): ToolResult<IdentifyDetails> {
-  const text = stringArgument("text", params["text"], MAX_TEXT_LENGTH);
+  const text = stringArgument("text", params["text"], TEXT_LENGTH);
   const peeling = params["peel"] ?? false;
   if (typeof peeling !== "boolean") {
     throw new InvalidOptionError("peel", peeling, "must be a boolean");
@@ -559,7 +560,7 @@ function optionScope(option: EncodingOption): string {
  */
 export function encodingsInfo(params: Readonly<Record<string, unknown>>): ToolResult<InfoDetails> {
   if (params["encoding"] !== undefined) {
-    const info = create(stringArgument("encoding", params["encoding"], MAX_NAME_LENGTH)).info();
+    const info = create(stringArgument("encoding", params["encoding"], NAME_LENGTH)).info();
     const options = info.options.map(
       (option) =>
         `  ${option.name} (${option.type}${option.required ? ", required" : ""}${option.default === undefined ? "" : `, default ${JSON.stringify(option.default)}`}${optionScope(option)}): ${option.description}`,
@@ -577,7 +578,7 @@ export function encodingsInfo(params: Readonly<Record<string, unknown>>): ToolRe
   const family =
     params["family"] === undefined
       ? undefined
-      : stringArgument("family", params["family"], MAX_NAME_LENGTH);
+      : stringArgument("family", params["family"], NAME_LENGTH);
   const infos = encodingInfos(family);
   if (infos.length === 0) {
     const families = [...new Set(encodingInfos().map((info) => info.family))];
@@ -599,9 +600,9 @@ export function encodingsInfo(params: Readonly<Record<string, unknown>>): ToolRe
 export function encodingsCharsetConvert(
   params: Readonly<Record<string, unknown>>,
 ): ToolResult<CharsetConvertDetails> {
-  const text = stringArgument("text", params["text"], MAX_TEXT_LENGTH);
-  const from = enumArgument("from", params["from"], CHARSET_FORMATS);
-  const to = enumArgument("to", params["to"], CHARSET_FORMATS, "utf8");
+  const text = stringArgument("text", params["text"], TEXT_LENGTH);
+  const from = enumArgument("from", params["from"], SOURCE_CHARSET);
+  const to = enumArgument("to", params["to"], TARGET_CHARSET);
   const bytes = textBytes(text, from);
   const value = bytesText(bytes, to);
   if (value.length > MAX_TEXT_LENGTH * 2) {

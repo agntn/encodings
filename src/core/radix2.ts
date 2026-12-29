@@ -76,45 +76,6 @@ function valueMap(
 }
 
 /**
- * Refuses padding that is not exactly what the last block needs.
- *
- * @param name - Registry name, for errors.
- * @param data - The text without padding and ignored characters.
- * @param pad - Padding characters the text had.
- * @param blockChars - Characters in one padded block.
- */
-function refusePaddingLength(name: string, data: string, pad: number, blockChars: number): void {
-  if (pad === 0) return;
-  const expected = (blockChars - (data.length % blockChars)) % blockChars;
-  if (pad !== expected) {
-    throw new DecodeError(name, `${pad} padding characters where the length needs ${expected}`);
-  }
-}
-
-/**
- * Refuses a last character whose spare bits past the last byte are not zero.
- *
- * @param name - Registry name, for errors.
- * @param data - The text without padding and ignored characters.
- * @param leftover - The bits past the last byte.
- * @param at - Index in the caller's text of an index in `data`.
- */
-function refuseLeftover(
-  name: string,
-  data: string,
-  leftover: number,
-  at: (index: number) => number,
-): void {
-  if (leftover === 0) return;
-  const where = at(data.length - 1);
-  throw new DecodeError(
-    name,
-    `${named(data.at(-1)!)} at index ${where} leaves non-zero bits after the last byte`,
-    where,
-  );
-}
-
-/**
  * Builds a codec that reads bytes as one bit stream, most significant bit first, and writes each
  * group of `log2(alphabet.length)` bits as one character, as RFC 4648 does.
  *
@@ -132,6 +93,14 @@ export function radix2(spec: Radix2Spec): PaddedCodec {
   /** Characters in one padded block: base64 writes 3 bytes as 4, base32 writes 5 as 8. */
   const blockChars = 8 / gcd(8, bits);
   const values = valueMap(alphabet, aliases, caseInsensitive);
+
+  function refusePaddingLength(length: number, pad: number): void {
+    if (pad === 0) return;
+    const expected = (blockChars - (length % blockChars)) % blockChars;
+    if (pad !== expected) {
+      throw new DecodeError(name, `${pad} padding characters where the length needs ${expected}`);
+    }
+  }
 
   /**
    * Leave the length check until after the digits pass.
@@ -208,14 +177,21 @@ export function radix2(spec: Radix2Spec): PaddedCodec {
         }
         index += character.length;
       }
-      refusePaddingLength(name, data, pad, blockChars);
+      refusePaddingLength(data.length, pad);
       if (totalBits % 8 >= bits) {
         throw new DecodeError(
           name,
           `${data.length} characters do not end on a byte: drop or add characters`,
         );
       }
-      if (options.canonical === true) refuseLeftover(name, data, buffer & ((1 << held) - 1), at);
+      if (options.canonical === true && (buffer & ((1 << held) - 1)) !== 0) {
+        const where = at(data.length - 1);
+        throw new DecodeError(
+          name,
+          `${named(data.at(-1)!)} at index ${where} leaves non-zero bits after the last byte`,
+          where,
+        );
+      }
       return out;
     },
   };
