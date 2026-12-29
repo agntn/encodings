@@ -38,10 +38,33 @@
  *   each layout, `str(board)` as the diagram, and `pieces_mask` for each of `PNBRQKpnbrqk` as
  *   `f"{mask:016x}"`, joined, as the bitboards.
  * - `protoc`: libprotoc 37.1 `protoc --decode_raw`, fixed values in wire order.
+ * - `crypo`: CPython 3.14.10 `base64.b64encode`, then `bytes.translate` on all 65 symbols.
+ *   Tables from https://gist.github.com/tunelko/49b7e64c1688d62d0ecd at revision
+ *   `4d3a525d91bd06541c2881cc281c1db6aa427a19`. The last input visits digits 0 through 63.
+ * - `meganTxt`: `agntn/puzzles` at `19ae42fc4f62d9c4a8bcd79ae3218eb2dec2d7fd`,
+ *   `src/collections/iamabananaamaa/gif.ts`. SHA-256 of the published WIF, no newline.
  */
 
 /** Rows keyed by encoding name; `hex` is the input. */
 export type VectorRow = Readonly<Record<string, string>>;
+
+export const meganTxt = {
+  text: "jZXbm2zukIKdShNxcJnrkuXPm2XRSZGY=M1Gku=9gKGJc/9uju1eoJ=ynhfSjuXPddfvc2n4cJyqlMf2dLD4k2Nvi2refuSI",
+  wifSha256: "9a8768206462f58b429f1ed0aa885b016a88d1b14f5c5e8f5a6d0f4b004aa9b7",
+} as const;
+
+export const crypo = [
+  { hex: "", megan35: "", atom128: "" },
+  { hex: "44", megan35: "=355", atom128: "A/CC" },
+  { hex: "ac", megan35: "7355", atom128: "=/CC" },
+  { hex: "c3a9", megan35: "qA/5", atom128: "qZ5C" },
+  { hex: "476f2b", megan35: "=wC7", atom128: "Alw=" },
+  {
+    hex: "00108310518720928b30d38f41149351559761969b71d79f8218a39259a7a29aabb2dbafc31cb3d35db7e39ebbf3dfbf",
+    megan35: "3GHIJKLMNOPQRSTUb=cdefghijklmnopWXYZ/12+406789VaqrstuvwxyzABCDEF",
+    atom128: "/128GhIoPQROSTeUbADfgHijKLM+n0pFWXY456xyzB7=39VaqrstJklmNuZvwcdE",
+  },
+] as const;
 
 export const javascript: readonly VectorRow[] = [
   {

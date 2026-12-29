@@ -18,7 +18,7 @@ Docs and a live playground: [encodings.agntn.dev](https://encodings.agntn.dev).
 
 ## ✨ Features
 
-- 🔤 **All the usual ones.** Binary, octal, decimal, one big integer in any base, hex, base32 in four alphabets, base45, base58 in three, base64 in two, base85 in three (Ascii85 and Z85 too), basE91, base256emoji, bech32 and bech32m, uuencode, Quoted-Printable. And HTML references, `&auml;` and `&#146;` read the way a browser reads them.
+- 🔤 **All the usual ones.** Binary, octal, decimal, hex or one big integer in any base. Four alphabets each for base32 and base64, three each for base58 and base85 (Ascii85 and Z85 too). Then base45, basE91, base256emoji, bech32 and bech32m, uuencode, Quoted-Printable. And HTML references, `&auml;` and `&#146;` read the way a browser reads them.
 - 🧾 **Written from the specs.** RFC 4648, RFC 9285, BIP173, BIP350. No codec library underneath.
 - ✅ **Checksums checked.** Base58Check, bech32 and CashAddr refuse a typo instead of decoding it.
 - 🪙 **Segwit aware.** A `bc1…` address comes back as its witness version and program.
@@ -121,7 +121,7 @@ That's most of it, really. Strings go in as UTF-8, bytes come out as `Uint8Array
 | `base32`                       | `alphabet`: `standard`, `hex`, `crockford`, `z`              |
 | `base45`                       |                                                              |
 | `base58`                       | `alphabet`: `bitcoin`, `flickr`, `ripple`; `check`, `blocks` |
-| `base64`                       | `alphabet`: `standard`, `url`                                |
+| `base64`                       | `alphabet`: `standard`, `url`, `megan35`, `atom128`          |
 | `base85`                       | `alphabet`: `rfc1924`, `ascii85`, `z85`                      |
 | `base91`                       |                                                              |
 | `base256`                      | `alphabet`: `emoji`; `multibase`, `symbols`, `sample`        |

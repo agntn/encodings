@@ -61,7 +61,7 @@ export interface EncodingInfo {
   alphabet: string;
   /** Whether the text always carries a checksum that decoding verifies. */
   checksum: boolean;
-  /** Whether encoding pads the text with `=`. */
+  /** Whether the default alphabet pads its last block. */
   padding: boolean;
   /** Options `encode` takes; the ones marked `decode` apply to decoding too. */
   options: EncodingOption[];

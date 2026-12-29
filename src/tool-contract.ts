@@ -40,6 +40,8 @@ export const ALPHABETS = [
   "flickr",
   "ripple",
   "url",
+  "megan35",
+  "atom128",
   "rfc1924",
   "ascii85",
   "z85",

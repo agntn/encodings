@@ -227,6 +227,23 @@ describe("encodings MCP server", () => {
     expect([...ALPHABETS].toSorted()).toEqual([...new Set(choices)].toSorted());
   });
 
+  it("uses UTF-8 bytes for the CRYPO alphabets, without escaping the text first", async () => {
+    expect(
+      await call("encodings_encode", {
+        encoding: "base64",
+        input: "é",
+        options: { alphabet: "atom128" },
+      }),
+    ).toBe("base64 (2 bytes):\nqZ5C");
+    expect(
+      await call("encodings_decode", {
+        encoding: "base64",
+        text: "qA/5",
+        options: { alphabet: "megan35" },
+      }),
+    ).toBe('base64 (alphabet=megan35) → 2 bytes as utf8:\n"é"');
+  });
+
   it("writes HTML references with ascii and reads a Windows-1252 apostrophe", async () => {
     expect(
       await call("encodings_encode", {

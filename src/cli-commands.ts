@@ -107,7 +107,7 @@ export const encodeFlags = {
   check: flag("base58: Base58Check, with a double SHA-256 checksum"),
   blocks: flag("base58: Monero's blocks, 8 bytes to 11 characters"),
   delimiters: flag("base85 --alphabet ascii85: wrap in <~ and ~>"),
-  padding: flag("base32, base64: pad with = (default true)"),
+  padding: flag("base32, base64: pad the last block (default true)"),
   name: text("uuencode: file name on the begin line"),
   mode: text("uuencode: octal mode on the begin line"),
 };
