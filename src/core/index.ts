@@ -81,6 +81,7 @@ export {
   type Bech32Words,
   type SegwitAddress,
 } from "./bech32.ts";
+export { cashaddr } from "./cashaddr.ts";
 export { uuencode, type UuencodeOptions } from "./uuencode.ts";
 export { quotedPrintable } from "./quoted-printable.ts";
 export { html, type HtmlOptions } from "./html.ts";

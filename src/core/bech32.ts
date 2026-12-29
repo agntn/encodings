@@ -1,7 +1,8 @@
 import { alphabetIndex, requireBytes, requireText } from "./bytes.ts";
 import { ChecksumError, DecodeError, InvalidOptionError, named, shown } from "./errors.ts";
 
-const CHARSET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+/** Bech32 and CashAddr share the alphabet, not the checksum. */
+export const CHARSET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
 const VALUES = alphabetIndex(CHARSET);
 const GENERATOR = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3] as const;
 
@@ -162,19 +163,14 @@ export function fromWordsUnsafe(words: readonly number[]): Uint8Array | undefine
 }
 
 /**
- * Checks the shape of bech32 text and finds its prefix: within the limit, one case, a `1` with
- * a prefix of printable ASCII before it and at least six characters after it.
+ * Checks Bech32 framing before reading the words.
  *
  * @param name - Variant name, for errors.
  * @param text - The text as given.
  * @param limit - Longest text allowed.
- * @returns {{ prefix: string, separator: number }} The lowercase prefix and the index of the `1`.
+ * @returns {Bech32Words} Prefix and words, checksum included.
  */
-function splitPrefix(
-  name: string,
-  text: string,
-  limit: number,
-): { prefix: string; separator: number } {
+function bech32Words(name: string, text: string, limit: number): Bech32Words {
   if (text.length > limit) {
     throw new DecodeError(name, `${text.length} characters, over the limit of ${limit}`);
   }
@@ -183,6 +179,18 @@ function splitPrefix(
   if (text.length - separator - 1 < 6) {
     throw new DecodeError(name, 'fewer than six characters after the last "1"');
   }
+  return readWords(name, text, separator);
+}
+
+/**
+ * Require ASCII first: the Kelvin sign folds to k.
+ *
+ * @param name - Codec name, for errors.
+ * @param text - The original text.
+ * @param separator - Separator index, or -1 without a prefix.
+ * @returns {Bech32Words} Prefix and words, checksum included.
+ */
+export function readWords(name: string, text: string, separator: number): Bech32Words {
   const bad = text.search(/[^!-~]/u);
   if (bad !== -1) {
     const character = String.fromCodePoint(text.codePointAt(bad)!);
@@ -193,21 +201,9 @@ function splitPrefix(
   if (text !== lower && text !== text.toUpperCase()) {
     throw new DecodeError(name, "mixes lowercase and uppercase");
   }
-  return { prefix: lower.slice(0, separator), separator };
-}
-
-/**
- * Reads the characters after the separator as 5-bit words, checksum included.
- *
- * @param name - Variant name, for errors.
- * @param text - The text as given.
- * @param separator - Index of the last `1`.
- * @returns {number[]} The words.
- */
-function dataWords(name: string, text: string, separator: number): number[] {
   const words: number[] = [];
   for (let index = separator + 1; index < text.length; index++) {
-    const value = VALUES.get(text[index]!.toLowerCase());
+    const value = VALUES.get(lower[index]!);
     if (value === undefined) {
       throw new DecodeError(
         name,
@@ -217,7 +213,7 @@ function dataWords(name: string, text: string, separator: number): number[] {
     }
     words.push(value);
   }
-  return words;
+  return { prefix: separator === -1 ? "" : lower.slice(0, separator), words };
 }
 
 /** One checksum variant: bech32 or bech32m. */
@@ -279,8 +275,7 @@ function bech32Codec(name: string, constant: number): Bech32Codec {
 
     decodeWords(text, limit = BECH32_LIMIT) {
       requireText(`${name}: decode`, text);
-      const { prefix, separator } = splitPrefix(name, text, limit);
-      const words = dataWords(name, text, separator);
+      const { prefix, words } = bech32Words(name, text, limit);
       const remainder = polymod([...expandPrefix(prefix), ...words]);
       if (remainder !== constant) {
         const other = remainder === OTHER[name];

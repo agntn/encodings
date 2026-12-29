@@ -3,6 +3,7 @@ import {
   InvalidOptionError,
   create,
   encode,
+  hex,
   identify,
   peel,
   register,
@@ -36,6 +37,7 @@ describe("identify", () => {
     ["1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", "base58", { check: true }],
     ["rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh", "base58", { alphabet: "ripple", check: true }],
     ["bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4", "bech32", undefined],
+    ["bitcoincash:qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a", "cashaddr", undefined],
     ["bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0", "bech32", { m: true }],
   ])("trusts a matching checksum over everything else in %s", (text, encoding, options) => {
     const best = top(text)!;
@@ -43,6 +45,17 @@ describe("identify", () => {
     expect(best.options).toEqual(options);
     expect(best.reasons).toContain("checksum matches");
     expect(best.confidence).toBeGreaterThan(0.5);
+  });
+
+  it("does not guess a CashAddr network or overlook a bad checksum", () => {
+    const short = "qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a";
+    const names = (text: string) => identify(text).map((candidate) => candidate.encoding);
+    expect(names(short)).not.toContain("cashaddr");
+    expect(names(`ecash:${short}`)).not.toContain("cashaddr");
+    expect(top(`bitcoincash:${short}`)).toMatchObject({
+      details: { prefix: "bitcoincash" },
+      bytes: hex.decode("0076a04053bda0a88bda5177b86a15c3b29f559873"),
+    });
   });
 
   it("explains each score and keeps the details of the text", () => {

@@ -19,6 +19,7 @@ import {
   bech32,
   bech32m,
   binary,
+  cashaddr,
   charsets,
   CODE_PAGES,
   type ProtobufField,
@@ -48,6 +49,7 @@ import { fromWords, fromWordsUnsafe, toWords } from "../src/bech32.ts";
 import {
   base58checkVariants,
   baudot,
+  cashAddresses,
   chessBitboards,
   chessPositions,
   chessSquares,
@@ -1060,6 +1062,80 @@ describe("base256", () => {
     expect(() => base256.decode("a", { symbols: "ab", multibase: true })).toThrow(
       "goes with the emoji alphabet only",
     );
+  });
+});
+
+describe("CashAddr 1.0", () => {
+  const network = "bitcoincash";
+  const short = "qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a";
+  const full = `${network}:${short}`;
+  const bytes = hex.decode("0076a04053bda0a88bda5177b86a15c3b29f559873");
+
+  it("keeps the version byte in the spec's first conversion vector", () => {
+    expect(cashaddr.encode(network, bytes)).toBe(full);
+    expect(cashaddr.decode(full)).toEqual({ prefix: network, bytes });
+    expect(cashaddr.decode(short, network)).toEqual({ prefix: network, bytes });
+  });
+
+  it.each(cashAddresses)(
+    "agrees with Libauth on %s without interpreting the version",
+    (name, data, address) => {
+      const input = hex.decode(data);
+      expect(cashaddr.encode(name.toUpperCase(), input)).toBe(address);
+      expect(cashaddr.decode(address, name.toUpperCase())).toEqual({ prefix: name, bytes: input });
+    },
+  );
+
+  it.each([short, full])("accepts uppercase but refuses the Kelvin sign in %s", (value) => {
+    const upper = value.toUpperCase();
+    const expected = value === short ? network : undefined;
+    expect(cashaddr.decode(upper, expected)).toEqual({ prefix: network, bytes });
+    expect(() => cashaddr.decode(upper.replace("K", "\u212A"), expected)).toThrow(
+      `(U+212A) at index ${upper.indexOf("K")}`,
+    );
+  });
+
+  it("checks the network even when only the checksum names it", () => {
+    expect(() => cashaddr.decode(short)).toThrow(InvalidOptionError);
+    expect(() => cashaddr.decode(short, "bchtest")).toThrow(ChecksumError);
+    expect(() => cashaddr.decode(full, "bchtest")).toThrow(DecodeError);
+    expect(() => cashaddr.decode(`bchtest:${short}`)).toThrow(ChecksumError);
+    expect(() => cashaddr.decode(`${full.slice(0, -1)}q`)).toThrow(ChecksumError);
+  });
+
+  it.each(["", "bch1", "bitcoincash:", "bchTest", "\u212A", "ecash\n"])(
+    "refuses %j as a network name",
+    (name) => {
+      expect(() => cashaddr.encode(name, bytes)).toThrow(InvalidOptionError);
+      expect(() => cashaddr.decode(short, name)).toThrow(InvalidOptionError);
+    },
+  );
+
+  it.each([
+    `:${short}`,
+    `bitcoincash::${short}`,
+    `bitcoincash:${short.toUpperCase()}`,
+    `BITCOINCASH:${short}`,
+    `bch1:${short}`,
+    `${full}\n`,
+    "prefix:x64nx6hz",
+  ])("rejects malformed text %j", (value) => {
+    expect(() => cashaddr.decode(value)).toThrow(DecodeError);
+  });
+
+  /** Libauth 3.0.0 checksums over [0, 1] and [0, 0, 0]. */
+  it.each(["test:qpg89su9wh", "test:qqqwcfx5ea6"])(
+    "rejects bad padding even with a valid checksum in %s",
+    (value) => {
+      expect(() => cashaddr.decode(value)).toThrow("cashaddr: invalid padding");
+    },
+  );
+
+  it("requires bytes including a version, and text to read back", () => {
+    expect(() => cashaddr.encode(network, new Uint8Array())).toThrow("missing version byte");
+    expect(() => cashaddr.encode(network, "abc" as never)).toThrow("cashaddr: encode takes bytes");
+    expect(() => cashaddr.decode(null as never)).toThrow("cashaddr: decode takes text");
+    expect(() => cashaddr.encode(7 as never, bytes)).toThrow(InvalidOptionError);
   });
 });
 

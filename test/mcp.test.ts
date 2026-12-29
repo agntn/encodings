@@ -126,6 +126,18 @@ describe("encodings MCP server", () => {
     ).toContain("test1");
   });
 
+  it("checks a prefixless CashAddr against the supplied network", async () => {
+    const options = { prefix: "ecash" };
+    const input = "08000102030405060708090a0b0c0d0e0f10111213";
+    const text = "pqqqzqsrqszsvpcgpy9qkrqdpc83qygjzvkm4ar5kg";
+    expect(
+      await call("encodings_encode", { encoding: "cashaddr", input, inputFormat: "hex", options }),
+    ).toContain(`ecash:${text}`);
+    expect(await call("encodings_decode", { encoding: "cashaddr", text, options })).toBe(
+      `cashaddr (prefix=ecash) → 21 bytes as hex (prefix "ecash"):\n${input}`,
+    );
+  });
+
   it("applies the chosen encoding's options and names the rest", async () => {
     // What a strict function calling model sends: every option, filled in.
     const everything = {
@@ -463,7 +475,8 @@ describe("encodings MCP server", () => {
   });
 
   it("lists encodings and shows one", async () => {
-    expect((await call("encodings_info", {})).split("\n")).toHaveLength(20);
+    const names = (await call("encodings_info", {})).split("\n").map((line) => line.split(" ")[0]);
+    expect(names).toEqual(encodingInfos().map((info) => info.name));
     expect(await call("encodings_info", { encoding: "base32" })).toContain(
       'alphabet (string, default "standard", decode too)',
     );
@@ -634,6 +647,17 @@ describe("encodings MCP server", () => {
 });
 
 describe("executors without the schema", () => {
+  it("bounds the CashAddr prefix on write and read", () => {
+    const options = { prefix: "a".repeat(84) };
+    const encoding = "cashaddr";
+    expect(() => encodingsEncode({ encoding, input: "a", options })).toThrow(
+      "must be 1 to 83 characters",
+    );
+    expect(() => encodingsDecode({ encoding, text: "lu3sc5gnla", options })).toThrow(
+      "must be 1 to 83 characters",
+    );
+  });
+
   it("check every argument themselves", () => {
     expect(() => encodingsEncode({ encoding: 5, input: "x" })).toThrow("must be a string");
     expect(() => encodingsEncode({ encoding: "hex", input: "x", inputFormat: "rot13" })).toThrow(

@@ -196,7 +196,8 @@ export const encodeSchema = closed({
         Type.String({
           minLength: 1,
           maxLength: MAX_PREFIX_LENGTH,
-          description: "bech32: human-readable part, such as bc or npub. Required there",
+          description:
+            "Required for bech32 and cashaddr. Omit the separator, as in bc or bitcoincash",
         }),
       ),
       limit: Type.Optional(
@@ -279,6 +280,13 @@ export const decodeSchema = closed({
   ),
   options: Type.Optional(
     closed({
+      prefix: Type.Optional(
+        Type.String({
+          minLength: 1,
+          maxLength: MAX_PREFIX_LENGTH,
+          description: "cashaddr: network to check, required if the text omits it",
+        }),
+      ),
       alphabet,
       check,
       blocks,
@@ -373,11 +381,11 @@ export const encodeTool = defineTool({
   name: "encodings_encode",
   title: "Encode",
   description:
-    "Write text or bytes in a binary-to-text encoding: hex, binary, octal, decimal, integer (the bytes as one number in any base), base32, base45, base58 (Base58Check too), base64, base85 (Ascii85 and Z85 too), base91, base256 (base256emoji and any table of symbols), bech32 (Bech32m too), uuencode, quoted-printable, html (character references such as &amp;), ita2 (Baudot teleprinter code: capitals and figures in five bits, ITA1 and US-TTY too), prefix (variable-length codewords from a codebook, truncated binary, unary or Elias gamma), square (chess squares such as e4, one byte each from 0 to 63) or fen (a chess position, the board as 64 bytes of piece letters, twelve piece bitboards or a diagram).",
+    "Write text or bytes in a binary-to-text encoding: hex, binary, octal, decimal, integer (the bytes as one number in any base), base32, base45, base58 (Base58Check too), base64, base85 (Ascii85 and Z85 too), base91, base256 (base256emoji and any table of symbols), bech32 (Bech32m too), cashaddr (Bitcoin Cash and eCash), uuencode, quoted-printable, html (character references such as &amp;), ita2 (Baudot teleprinter code: capitals and figures in five bits, ITA1 and US-TTY too), prefix (variable-length codewords from a codebook, truncated binary, unary or Elias gamma), square (chess squares such as e4, one byte each from 0 to 63) or fen (a chess position, the board as 64 bytes of piece letters, twelve piece bitboards or a diagram).",
   snippet: "Use encodings_encode to write text or bytes in base64, base58, bech32 and the like.",
   guidelines: [
     "Text is encoded as UTF-8. For bytes, pass them in hex or base64 and set inputFormat.",
-    "bech32 needs options.prefix. base58 with options.check appends the checksum; put the version byte in the input yourself.",
+    "bech32 and cashaddr need options.prefix. For cashaddr and Base58Check, include the version byte in the input.",
     "Only the options of the chosen encoding apply. Any other option is ignored and named in the reply.",
     VARIANTS,
   ],
@@ -390,12 +398,13 @@ export const decodeTool = defineTool({
   name: "encodings_decode",
   title: "Decode",
   description:
-    "Read text in a named binary-to-text encoding back into bytes, shown as UTF-8 text or hex. Checksums (base58 with check, bech32) are verified, and a segwit address yields its witness version and program.",
+    "Read text in a named binary-to-text encoding back into bytes, shown as UTF-8 text or hex. Checksums (base58 with check, bech32, cashaddr) are verified, and a segwit address yields its witness version and program.",
   snippet: "Use encodings_decode when you know the encoding of a string.",
   guidelines: [
     "Unsure which encoding it is? Call encodings_identify first.",
     `${VARIANTS} identify names the options a candidate needs.`,
     "The answer names the byte count and any prefix, version or file name the text carried.",
+    "No colon in a CashAddr? Set options.prefix to the network. The version stays in the bytes.",
     "prefix reports the Kraft sum, and bits at the end that only start a codeword as leftover.",
   ],
   effect: "read",

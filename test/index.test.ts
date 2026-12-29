@@ -45,6 +45,7 @@ describe("@agntn/encodings", () => {
       "base91",
       "base256",
       "bech32",
+      "cashaddr",
       "uuencode",
       "quoted-printable",
       "html",
@@ -87,6 +88,7 @@ describe("family subpaths", () => {
       "segwit",
       "toWords",
     ],
+    cashaddr: ["cashaddr"],
     uuencode: ["uuencode"],
     "quoted-printable": ["quotedPrintable"],
     html: ["html"],
@@ -315,6 +317,20 @@ describe("encode and decode through the registry", () => {
     const written = encode("bech32", "hi", { prefix: "test", m: true });
     expect(new TextDecoder().decode(decode("bech32", written, { m: true }).bytes)).toBe("hi");
     expect(() => decode("bech32", written)).toThrow("checksum is bech32m's");
+  });
+
+  it("requires a CashAddr prefix only where the text cannot supply it", () => {
+    const payload = "0076a04053bda0a88bda5177b86a15c3b29f559873";
+    const bytes = hex.decode(payload);
+    const short = "qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a";
+    const options = { prefix: "bitcoincash" };
+    const full = `${options.prefix}:${short}`;
+    expect(() => encode("cashaddr", bytes)).toThrow("Option prefix is missing");
+    expect(encode("cashaddr", bytes, options)).toBe(full);
+    expect(decode("cashaddr", full)).toEqual({ bytes, details: options });
+    expect(decode("cashaddr", short, options)).toEqual({ bytes, details: options });
+    expect(() => decode("cashaddr", short)).toThrow("Option prefix is missing");
+    expect(() => decode("cashaddr", full, { prefix: "ecash" })).toThrow("prefix does not match");
   });
 
   it("returns plain bech32 data, such as a Nostr key, as bytes", () => {

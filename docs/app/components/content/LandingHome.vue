@@ -35,7 +35,7 @@ const { samples, paused, current, step } = useLandingSample();
       to="/guide/identify"
       link="Identify"
       :checks="[
-        'A checksum that matches beats everything. Base58Check and bech32 prove themselves',
+        'A CashAddr fits the base91 alphabet too. The checksum settles it',
         'Then framing: padding that fits, <~ ~>, a begin line, =XX escapes',
         'Then text that reads like text, then the smaller alphabet',
       ]"
