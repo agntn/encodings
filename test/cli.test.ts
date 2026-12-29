@@ -136,6 +136,28 @@ describe("encodings CLI", { timeout: 20_000 }, () => {
     });
   });
 
+  it("keeps all eight bits through a pipe when U+FEFF stands for zero", () => {
+    const symbols = "\uFEFF1";
+    const encoded = run("encode", "binary", "A", "--symbols", symbols);
+    expect(runWith(encoded.stdout, "decode", "binary", "-", "--symbols", symbols)).toMatchObject({
+      code: 0,
+      stdout: "A",
+    });
+  });
+
+  it.each(["--symbols", "--sample"])("reads U+FEFF as a base256 digit with %s", (flag) => {
+    const result = runWith("\uFEFFa\n", "decode", "base256", "-", flag, "a\uFEFF", "-o", "hex");
+    expect(result).toMatchObject({ code: 0, stdout: "0100\n" });
+  });
+
+  it("keeps U+FEFF in HTML but skips the BOM in a hex file", () => {
+    expect(runWith("\uFEFF&amp;\r\n", "decode", "html", "-")).toMatchObject({
+      code: 0,
+      stdout: "\uFEFF&",
+    });
+    expect(runWith("\uFEFF41\n", "decode", "hex", "-")).toMatchObject({ code: 0, stdout: "A" });
+  });
+
   it("writes decoded bytes raw, or as hex with the details on stderr", () => {
     expect(run("decode", "base64", "SGVsbG8=")).toMatchObject({ code: 0, stdout: "Hello" });
     expect(runWith("SGVsbG8=\n", "decode", "base64", "-").stdout).toBe("Hello");
