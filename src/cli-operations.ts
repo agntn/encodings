@@ -32,14 +32,17 @@ function argumentOrStdin(value: string): Uint8Array | string {
 }
 
 /**
- * Reads stdin as text without the line break a pipe adds, or the argument as typed.
+ * Drops one trailing line break from stdin, never from an argument.
  *
  * @param value - The argument as typed.
+ * @param options - Set `ignoreBOM` when U+FEFF is data.
  * @returns {string} The text.
  */
-function readText(value: string): string {
+function readText(value: string, options?: Readonly<TextDecoderOptions>): string {
   const read = argumentOrStdin(value);
-  return typeof read === "string" ? read : new TextDecoder().decode(read).replace(/\r?\n$/u, "");
+  return typeof read === "string"
+    ? read
+    : new TextDecoder("utf-8", options).decode(read).replace(/\r?\n$/u, "");
 }
 
 /**
@@ -115,7 +118,10 @@ export function decode(params: Readonly<Static<typeof decodeSchema>>): ToolResul
       .options.filter((option) => option.decode === true)
       .map((option) => option.name),
   });
-  const { bytes, details } = encoding.decode(readText(params.text), options);
+  const symbols = params.symbols ?? params.sample ?? "";
+  const ignoreBOM = encoding.name === "html" || symbols.includes("\uFEFF");
+  const text = readText(params.text, { ignoreBOM });
+  const { bytes, details } = encoding.decode(text, options);
   for (const [key, value] of Object.entries(details))
     process.stderr.write(`${key}: ${shown(value)}\n`);
   const output = params.output ?? "raw";
