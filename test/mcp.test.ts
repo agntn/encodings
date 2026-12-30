@@ -39,7 +39,7 @@ async function call(name: string, args: Readonly<Record<string, unknown>>): Prom
   const client = await connectTestClient();
   const response = await client.callTool({ name, arguments: args });
   const [part] = response.content as Array<{ text: string }>;
-  if (response.isError) throw new Error(part?.text);
+  if (response.isError) throw new TypeError(part?.text);
   return part?.text ?? "";
 }
 
