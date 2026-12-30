@@ -23,7 +23,7 @@ async function registerTool(name: string): Promise<ToolDefinition> {
 
 function renderedText(view: unknown): string {
   const render: unknown = typeof view === "object" && view !== null && Reflect.get(view, "render");
-  if (typeof render !== "function") throw new Error("The OMP renderer returned no rows");
+  if (typeof render !== "function") throw new TypeError("The OMP renderer returned no rows");
   const rows: unknown = Reflect.apply(render, view, [120]);
   if (!Array.isArray(rows)) throw new TypeError("Expected OMP rows at 120 columns");
   return rows.join("\n");
